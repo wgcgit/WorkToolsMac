@@ -255,6 +255,7 @@ xattr -cr "/Applications/办公常用工具.app"
 | 识别一直转圈不动 | 模型没下全 | 重跑 `bash scripts/setup-mac.sh` |
 | git clone 卡住 | 国内网络 | 用 `gh-proxy.com` 那个地址 |
 | `command not found: node` | Node 装完没重开终端 | 关掉终端重开 |
+| `npm test` 报 5 个 `spawn ffmpeg ENOENT` | 还没下 ffmpeg（正常，clone 下来就是没有） | `npm run fetch:ffmpeg` |
 
 ### 一条兜底命令
 
