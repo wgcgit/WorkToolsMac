@@ -1,0 +1,253 @@
+/* 视频转音频 / 音视频文案提取 —— 沿用 WorkTools2 的视觉语言（CSS 变量 + 卡片） */
+
+/* macOS 隐藏式标题栏：给左上角的红绿灯按钮让出位置 */
+html.is-mac #app {
+  padding-top: 52px;
+}
+
+html.is-mac .back-btn {
+  margin-top: 4px;
+}
+
+.media-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.media-head {
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.media-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.media-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.media-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.media-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.media-file-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.media-file-meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.media-path {
+  font-size: 12px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.media-note {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.media-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.media-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.media-preset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  font-family: inherit;
+}
+
+.media-preset:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.media-preset.active {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.media-preset:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.media-preset-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.media-preset-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.media-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.media-progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.media-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  width: 0%;
+}
+
+.media-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--success);
+}
+
+.media-error {
+  font-size: 14px;
+  color: var(--error);
+}
+
+.media-text {
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 16px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.media-text mark {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-radius: 3px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.media-text mark:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.media-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.media-term-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.media-term-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  font-size: 14px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.media-term-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+.media-term-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--text-primary);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.media-term-item:last-child {
+  border-bottom: none;
+}
+
+.media-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---- 本地识别模型状态 ---- */
+
+.media-model-list {
+  margin: 10px 0;
+  padding-left: 20px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.media-model-list li {
+  padding: 3px 0;
+}

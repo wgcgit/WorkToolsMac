@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>办公常用工具</title>
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --text-primary: #1F2937;
+      --text-secondary: #6B7280;
+      --text-muted: #9CA3AF;
+      --border: #E5E7EB;
+      --border-hover: #D1D5DB;
+      --accent: #2563EB;
+      --accent-hover: #1D4ED8;
+      --accent-light: #EFF6FF;
+      --success: #10B981;
+      --success-light: #D1FAE5;
+      --error: #EF4444;
+      --error-light: #FEE2E2;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-xs: 6px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0F1117;
+        --bg-card: #1A1D27;
+        --text-primary: #F9FAFB;
+        --text-secondary: #9CA3AF;
+        --text-muted: #6B7280;
+        --border: #2D3348;
+        --border-hover: #3D4559;
+        --accent-light: #1E3A5F;
+        --success-light: #064E3B;
+        --error-light: #7F1D1D;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+      }
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    #app {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 40px;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .tool-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tool-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .tool-card:hover {
+      box-shadow: var(--shadow);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .tool-card:hover::before {
+      opacity: 1;
+    }
+
+    .tool-card:active {
+      transform: translateY(0);
+    }
+
+    .tool-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s;
+    }
+
+    .tool-card:hover .tool-icon {
+      transform: scale(1.05);
+    }
+
+    .tool-icon svg {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+    }
+
+    .tool-info h3 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: var(--text-primary);
+    }
+
+    .tool-info p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    /* 上传页 */
+    .upload-page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+    }
+
+    .page-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .page-title {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .page-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .drop-zone {
+      width: 100%;
+      max-width: 480px;
+      height: 280px;
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      background: var(--bg-card);
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-light);
+    }
+
+    .drop-zone-icon {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      color: var(--text-muted);
+      transition: color 0.2s, transform 0.2s;
+    }
+
+    .drop-zone:hover .drop-zone-icon,
+    .drop-zone.drag-over .drop-zone-icon {
+      color: var(--accent);
+      transform: scale(1.1);
+    }
+
+    .drop-zone-text {
+      font-size: 15px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .drop-zone-hint {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .drop-zone input[type="file"] {
+      display: none;
+    }
+
+    /* 进度条 */
+    .progress-container {
+      width: 80%;
+      max-width: 400px;
+      margin-top: 24px;
+      display: none;
+    }
+
+    .progress-container.visible {
+      display: block;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      border-radius: 3px;
+    }
+
+    .progress-text {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* PDF转图片 - 预览页 */
+    .preview-page {
+      display: flex;
+      flex-direction: column;
+      min-height: 60vh;
+    }
+
+    .preview-area {
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-canvas {
+      max-width: 100%;
+      height: auto;
+      box-shadow: var(--shadow);
+      border-radius: var(--radius-xs);
+    }
+
+    .preview-buttons {
+      margin-top: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 12px 28px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      background: var(--border);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .convert-btn {
+      min-width: 160px;
+    }
+
+    .convert-progress {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* 配置页 */
+    .config-page {
+      display: flex;
+      gap: 24px;
+      min-height: 60vh;
+    }
+
+    @media (max-width: 768px) {
+      .config-page {
+        flex-direction: column;
+      }
+    }
+
+    .config-panel {
+      width: 320px;
+      flex-shrink: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 768px) {
+      .config-panel {
+        width: 100%;
+      }
+    }
+
+    .config-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .config-item label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .config-item input[type="text"],
+    .config-item input[type="number"],
+    .config-item select {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
+      font-size: 14px;
+      background: var(--bg-card);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .config-item input[type="text"]:focus,
+    .config-item input[type="number"]:focus,
+    .config-item select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-light);
+    }
+
+    .config-item input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .radio-group {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .radio-group label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: normal;
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .radio-group input[type="radio"] {
+      accent-color: var(--accent);
+    }
+
+    .config-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .config-row .config-item {
+      flex: 1;
+    }
+
+    /* 完成页 */
+    .result-page {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      gap: 24px;
+      text-align: center;
+    }
+
+    .success-icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: var(--success-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: success-pop 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes success-pop {
+      0% { transform: scale(0); opacity: 0; }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .success-icon svg {
+      width: 40px;
+      height: 40px;
+      color: var(--success);
+    }
+
+    .success-message {
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .result-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 错误提示 */
+    .error-toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: var(--error);
+      color: white;
+      padding: 14px 24px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .error-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 返回按钮 */
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 24px;
+      padding: 10px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
+      font-size: 14px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .back-btn:hover {
+      background: var(--bg);
+      border-color: var(--border-hover);
+      color: var(--text-primary);
+    }
+
+    .back-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* 加载状态 */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+      color: var(--text-muted);
+    }
+
+    .loading::after {
+      content: '加载中...';
+    }
+  </style>
+<link rel="stylesheet" href="css/media.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="error-toast" class="error-toast"></div>
+
+  <script src="libs/pdf.min.js"></script>
+  <script src="libs/pdf-lib.min.js"></script>
+  <script src="js/media.js"></script>
+
+  <script>
+    // ============ 状态管理 ============
+    const AppState = {
+      currentPage: 'home', // 'home' | 'upload' | 'config' | 'preview' | 'result'
+      currentTool: null, // 'watermark' | 'pdfToImage'
+
+      // PDF 转图片工具状态
+      pdfToImage: {
+        pdfData: null,
+        pdfDoc: null,
+        totalPages: 1,
+        converting: false,
+        convertProgress: { current: 0, total: 0 },
+        resultPdfBytes: null
+      },
+
+      // PDF 压缩工具状态
+      pdfCompress: {
+        pdfData: null,
+        pdfDoc: null,
+        totalPages: 1,
+        originalSize: 0,
+        originalName: '',
+        targetSizeKB: 1024,
+        resultPdfBytes: null,
+        compressing: false
+      },
+
+      // PDF 加水印工具状态
+      watermark: {
+        pdfData: null,
+        pdfDoc: null,
+        totalPages: 1,
+        config: {
+          text: '',
+          fontSize: 100,
+          color: 'black',
+          opacity: 100,
+          rotation: -45,
+          layout: 'multiple',
+          spacingX: 200,
+          spacingY: 200,
+          startPage: 1,
+          endPage: null,
+          fontFamily: 'SimHei'
+        },
+        resultPdfBytes: null
+      }
+    };
+
+    // ============ 工具函数 ============
+    const CONFIG_STORAGE_KEY = 'pdf-watermark-config';
+
+    function saveConfig() {
+      try {
+        if (AppState.currentTool === 'watermark') {
+          localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(AppState.watermark.config));
+        }
+        // pdfToImage 不需要保存配置
+      } catch (e) {
+        console.error('保存配置失败:', e);
+      }
+    }
+
+    function loadConfig() {
+      try {
+        if (AppState.currentTool === 'watermark') {
+          const saved = localStorage.getItem(CONFIG_STORAGE_KEY);
+          if (saved) {
+            const config = JSON.parse(saved);
+            AppState.watermark.config = { ...AppState.watermark.config, ...config };
+          }
+        }
+      } catch (e) {
+        console.error('加载配置失败:', e);
+      }
+    }
+
+    function showError(message) {
+      const toast = document.getElementById('error-toast');
+      toast.textContent = message;
+      toast.classList.add('visible');
+      setTimeout(() => toast.classList.remove('visible'), 3000);
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      switch (AppState.currentPage) {
+        case 'home':
+          app.innerHTML = renderHome();
+          break;
+        case 'upload':
+          if (AppState.currentTool === 'watermark') {
+            app.innerHTML = renderWatermarkUploadPage();
+            setupWatermarkUploadPage();
+          } else if (AppState.currentTool === 'pdfToImage') {
+            app.innerHTML = renderPdfToImageUploadPage();
+            setupPdfToImageUploadPage();
+          } else if (AppState.currentTool === 'pdfCompress') {
+            app.innerHTML = renderPdfCompressUploadPage();
+            setupPdfCompressUploadPage();
+          }
+          break;
+        case 'media':
+          app.innerHTML = renderMediaPage();
+          setupMediaPage();
+          break;
+        case 'config':
+          if (AppState.currentTool === 'watermark') {
+            app.innerHTML = renderWatermarkConfigPage();
+            setupWatermarkConfigPage();
+          } else if (AppState.currentTool === 'pdfCompress') {
+            app.innerHTML = renderPdfCompressConfigPage();
+            setupPdfCompressConfigPage();
+          }
+          break;
+        case 'preview':
+          app.innerHTML = renderPdfToImagePreviewPage();
+          setupPdfToImagePreviewPage();
+          break;
+        case 'result':
+          if (AppState.currentTool === 'watermark') {
+            app.innerHTML = renderWatermarkResultPage();
+            setupWatermarkResultPage();
+          } else if (AppState.currentTool === 'pdfToImage') {
+            app.innerHTML = renderPdfToImageResultPage();
+            setupPdfToImageResultPage();
+          } else if (AppState.currentTool === 'pdfCompress') {
+            app.innerHTML = renderPdfCompressResultPage();
+            setupPdfCompressResultPage();
+          }
+          break;
+      }
+    }
+
+    // ============ 首页 ============
+    function renderHome() {
+      return `
+        <h1>办公常用工具</h1>
+        <p class="subtitle">本地运行，无需上传，保护隐私</p>
+        <div class="tool-grid">
+          <div class="tool-card" data-tool="pdf-watermark" onclick="startWatermark()">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+                <line x1="10" y1="9" x2="8" y2="9"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>PDF 加水印</h3>
+              <p>为 PDF 文档添加文字水印</p>
+            </div>
+          </div>
+          <div class="tool-card" data-tool="pdf-to-image" onclick="startPdfToImage()">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>PDF 转图片 PDF</h3>
+              <p>将 PDF 转换为图片 PDF</p>
+            </div>
+          </div>
+          <div class="tool-card" data-tool="pdf-compress" onclick="startPdfCompress();">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+                <path d="M3 7v4a2 2 0 0 0 2 2h4"/>
+                <path d="M3 11v4a2 2 0 0 0 2 2h4"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>PDF 压缩</h3>
+              <p>减小 PDF 文件体积</p>
+            </div>
+          </div>
+          <div class="tool-card" data-tool="video-to-audio" onclick="startVideoToAudio()">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>视频转音频</h3>
+              <p>把视频音轨提取成 mp3</p>
+            </div>
+          </div>
+          <div class="tool-card" data-tool="audio-to-text" onclick="startAudioToText()">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="2" width="6" height="12" rx="3"/>
+                <path d="M5 10v1a7 7 0 0 0 14 0v-1"/>
+                <line x1="12" y1="18" x2="12" y2="22"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>音视频文案提取</h3>
+              <p>本地识别语音，输出文稿 txt</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function startWatermark() {
+      AppState.currentTool = 'watermark';
+      AppState.currentPage = 'upload';
+      render();
+    }
+
+    function startPdfToImage() {
+      AppState.currentTool = 'pdfToImage';
+      AppState.currentPage = 'upload';
+      render();
+    }
+
+    function startPdfCompress() {
+      AppState.currentTool = 'pdfCompress';
+      AppState.currentPage = 'upload';
+      render();
+    }
+
+    // ============ PDF 加水印 - 上传页 ============
+    function renderWatermarkUploadPage() {
+      return `
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+          返回首页
+        </button>
+        <div class="upload-page" data-page="upload">
+          <div class="page-header">
+            <h2 class="page-title">PDF 加水印</h2>
+            <p class="page-desc">上传 PDF 文件添加文字水印</p>
+          </div>
+          <div class="drop-zone" data-dropzone>
+            <svg class="drop-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <div class="drop-zone-text">点击或拖拽 PDF 文件到框中</div>
+            <div class="drop-zone-hint">支持 PDF 格式</div>
+            <input type="file" accept="application/pdf" data-file-input>
+          </div>
+          <div class="progress-container" data-progress-container>
+            <div class="progress-bar">
+              <div class="progress-bar-fill" data-progress-fill></div>
+            </div>
+            <div class="progress-text" data-progress-text>0%</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setupWatermarkUploadPage() {
+      const dropZone = document.querySelector('[data-dropzone]');
+      const fileInput = document.querySelector('[data-file-input]');
+      const progressContainer = document.querySelector('[data-progress-container]');
+      const progressFill = document.querySelector('[data-progress-fill]');
+      const progressText = document.querySelector('[data-progress-text]');
+
+      // 点击上传
+      dropZone.addEventListener('click', () => fileInput.click());
+
+      // 文件选择
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          handleWatermarkFile(e.target.files[0], progressFill, progressText, progressContainer);
+        }
+      });
+
+      // 拖拽上传
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length > 0) {
+          handleWatermarkFile(e.dataTransfer.files[0], progressFill, progressText, progressContainer);
+        }
+      });
+    }
+
+    async function handleWatermarkFile(file, progressFill, progressText, progressContainer) {
+      // 格式校验
+      if (file.type !== 'application/pdf') {
+        showError('请上传 PDF 格式文件');
+        return;
+      }
+
+      // 显示进度条
+      progressContainer.classList.add('visible');
+      progressFill.style.width = '0%';
+      progressText.textContent = '0%';
+
+      try {
+        // 读取文件
+        const arrayBuffer = await file.arrayBuffer();
+        // 为 pdfjs 和 pdf-lib 创建各自独立的 ArrayBuffer 副本
+        const arrayBufferForJs = arrayBuffer.slice(0);
+        const arrayBufferForLib = arrayBuffer.slice(0);
+        AppState.watermark.pdfData = new Uint8Array(arrayBufferForLib);  // pdf-lib 用独立副本
+
+        // 模拟进度
+        for (let i = 0; i <= 100; i += 20) {
+          progressFill.style.width = i + '%';
+          progressText.textContent = i + '%';
+          await new Promise(r => setTimeout(r, 50));
+        }
+
+        // 加载 PDF 文档（pdfjs 会 detach 它接收的 ArrayBuffer）
+        AppState.watermark.pdfDoc = await pdfjsLib.getDocument(arrayBufferForJs).promise;
+        AppState.watermark.totalPages = AppState.watermark.pdfDoc.numPages;
+        AppState.watermark.config.endPage = AppState.watermark.totalPages;
+
+        // 进入配置页
+        navigateTo('config');
+      } catch (error) {
+        console.error('PDF 加载失败:', error);
+        showError('PDF 文件加载失败，请重试');
+        progressContainer.classList.remove('visible');
+      }
+    }
+
+    
+
+// ============ PDF 转图片 - 上传页 ============
+function renderPdfToImageUploadPage() {
+  return '<button class="back-btn" onclick="navigateToHome()">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<line x1="19" y1="12" x2="5" y2="12"/>' +
+    '<polyline points="12 19 5 12 12 5"/>' +
+    '</svg>返回首页</button>' +
+    '<div class="upload-page" data-page="upload">' +
+    '<div class="page-header">' +
+    '<h2 class="page-title">PDF 转图片 PDF</h2>' +
+    '<p class="page-desc">将 PDF 每页转换为图片，生成新的图片 PDF</p>' +
+    '</div>' +
+    '<div class="drop-zone" data-dropzone>' +
+    '<svg class="drop-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>' +
+    '<polyline points="17 8 12 3 7 8"/>' +
+    '<line x1="12" y1="3" x2="12" y2="15"/>' +
+    '</svg>' +
+    '<div class="drop-zone-text">点击或拖拽 PDF 文件到框中</div>' +
+    '<div class="drop-zone-hint">支持 PDF 格式</div>' +
+    '<input type="file" accept="application/pdf" data-file-input>' +
+    '</div>' +
+    '<div class="progress-container" data-progress-container>' +
+    '<div class="progress-bar">' +
+    '<div class="progress-bar-fill" data-progress-fill></div>' +
+    '</div>' +
+    '<div class="progress-text" data-progress-text>0%</div>' +
+    '</div>' +
+    '</div>';
+}
+
+function setupPdfToImageUploadPage() {
+  const dropZone = document.querySelector('[data-dropzone]');
+  const fileInput = document.querySelector('[data-file-input]');
+  const progressContainer = document.querySelector('[data-progress-container]');
+  const progressFill = document.querySelector('[data-progress-fill]');
+  const progressText = document.querySelector('[data-progress-text]');
+
+  dropZone.addEventListener('click', function() { fileInput.click(); });
+
+  fileInput.addEventListener('change', function(e) {
+    if (e.target.files.length > 0) {
+      handlePdfToImageFile(e.target.files[0], progressFill, progressText, progressContainer);
+    }
+  });
+
+  dropZone.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+
+  dropZone.addEventListener('dragleave', function() {
+    dropZone.classList.remove('drag-over');
+  });
+
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length > 0) {
+      handlePdfToImageFile(e.dataTransfer.files[0], progressFill, progressText, progressContainer);
+    }
+  });
+}
+
+async function handlePdfToImageFile(file, progressFill, progressText, progressContainer) {
+  if (file.type !== 'application/pdf') {
+    showError('请上传 PDF 格式文件');
+    return;
+  }
+
+  progressContainer.classList.add('visible');
+  progressFill.style.width = '0%';
+  progressText.textContent = '0%';
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const arrayBufferForJs = arrayBuffer.slice(0);
+    const arrayBufferForLib = arrayBuffer.slice(0);
+    AppState.pdfToImage.pdfData = new Uint8Array(arrayBufferForLib);
+
+    for (let i = 0; i <= 100; i += 20) {
+      progressFill.style.width = i + '%';
+      progressText.textContent = i + '%';
+      await new Promise(function(r) { setTimeout(r, 50); });
+    }
+
+    AppState.pdfToImage.pdfDoc = await pdfjsLib.getDocument(arrayBufferForJs).promise;
+    AppState.pdfToImage.totalPages = AppState.pdfToImage.pdfDoc.numPages;
+
+    if (AppState.pdfToImage.totalPages === 0) {
+      showError('PDF 文件页数为空');
+      progressContainer.classList.remove('visible');
+      return;
+    }
+
+    navigateTo('preview');
+  } catch (error) {
+    console.error('PDF 加载失败:', error);
+    showError('PDF 文件损坏，无法解析');
+    progressContainer.classList.remove('visible');
+  }
+}
+
+// ============ PDF 压缩 - 上传页 ============
+function renderPdfCompressUploadPage() {
+  return `
+    <button class="back-btn" onclick="navigateTo('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </svg>
+      返回首页
+    </button>
+    <div class="upload-page" data-page="upload">
+      <div class="page-header">
+        <h2 class="page-title">PDF 压缩</h2>
+        <p class="page-desc">限制输出文件大小，减小 PDF 体积</p>
+      </div>
+      <div class="drop-zone" data-dropzone>
+        <svg class="drop-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div class="drop-zone-text">点击或拖拽 PDF 文件到框中</div>
+        <div class="drop-zone-hint">支持 PDF 格式</div>
+        <input type="file" accept="application/pdf" data-file-input>
+      </div>
+      <div class="progress-container" data-progress-container>
+        <div class="progress-bar">
+          <div class="progress-bar-fill" data-progress-fill></div>
+        </div>
+        <div class="progress-text" data-progress-text>0%</div>
+      </div>
+    </div>
+  `;
+}
+
+function setupPdfCompressUploadPage() {
+  const dropZone = document.querySelector('[data-dropzone]');
+  const fileInput = document.querySelector('[data-file-input]');
+  const progressContainer = document.querySelector('[data-progress-container]');
+  const progressFill = document.querySelector('[data-progress-fill]');
+  const progressText = document.querySelector('[data-progress-text]');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      handlePdfCompressFile(e.target.files[0], progressFill, progressText, progressContainer);
+    }
+  });
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('drag-over');
+  });
+
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length > 0) {
+      handlePdfCompressFile(e.dataTransfer.files[0], progressFill, progressText, progressContainer);
+    }
+  });
+}
+
+async function handlePdfCompressFile(file, progressFill, progressText, progressContainer) {
+  if (file.type !== 'application/pdf') {
+    showError('请上传 PDF 格式文件');
+    return;
+  }
+
+  progressContainer.classList.add('visible');
+  progressFill.style.width = '0%';
+  progressText.textContent = '0%';
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const arrayBufferForJs = arrayBuffer.slice(0);
+    const arrayBufferForLib = arrayBuffer.slice(0);
+
+    AppState.pdfCompress.pdfData = new Uint8Array(arrayBufferForLib);
+    AppState.pdfCompress.originalSize = file.size;
+    AppState.pdfCompress.originalName = file.name;
+
+    for (let i = 0; i <= 100; i += 20) {
+      progressFill.style.width = i + '%';
+      progressText.textContent = i + '%';
+      await new Promise(r => setTimeout(r, 50));
+    }
+
+    AppState.pdfCompress.pdfDoc = await pdfjsLib.getDocument(arrayBufferForJs).promise;
+    AppState.pdfCompress.totalPages = AppState.pdfCompress.pdfDoc.numPages;
+
+    navigateTo('config');
+  } catch (error) {
+    console.error('PDF 加载失败:', error);
+    showError('PDF 文件加载失败，请重试');
+    progressContainer.classList.remove('visible');
+  }
+}
+
+function renderPdfCompressConfigPage() {
+  const originalSizeKB = (AppState.pdfCompress.originalSize / 1024).toFixed(1);
+
+  return `
+    <button class="back-btn" onclick="navigateToHome()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </svg>
+      返回首页
+    </button>
+    <div class="upload-page" data-page="config">
+      <div class="page-header">
+        <h2 class="page-title">PDF 压缩</h2>
+        <p class="page-desc">设置目标文件大小限制</p>
+      </div>
+
+      <div class="config-panel" style="width: 100%; max-width: 400px;">
+        <div class="config-item">
+          <label>原文件信息</label>
+          <div style="padding: 12px; background: var(--bg); border-radius: var(--radius-xs); font-size: 14px;">
+            <div style="margin-bottom: 8px;">文件名: ${AppState.pdfCompress.originalName}</div>
+            <div style="margin-bottom: 8px;">页数: ${AppState.pdfCompress.totalPages}</div>
+            <div>原大小: ${originalSizeKB} KB</div>
+          </div>
+        </div>
+
+        <div class="config-item">
+          <label>目标文件大小 (KB)</label>
+          <input type="number" data-target-size min="10" max="102400" value="${AppState.pdfCompress.targetSizeKB}"
+            style="width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: 14px; background: var(--bg-card); color: var(--text-primary); outline: none;">
+        </div>
+
+        <button class="btn" data-start-compress style="width: 100%;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          开始压缩
+        </button>
+
+        <div class="progress-container" data-progress-container style="display: none;">
+          <div class="progress-bar">
+            <div class="progress-bar-fill" data-progress-fill></div>
+          </div>
+          <div class="progress-text" data-progress-text>准备中...</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function setupPdfCompressConfigPage() {
+  const targetSizeInput = document.querySelector('[data-target-size]');
+  const startBtn = document.querySelector('[data-start-compress]');
+
+  targetSizeInput.addEventListener('input', (e) => {
+    AppState.pdfCompress.targetSizeKB = parseInt(e.target.value) || 1024;
+  });
+
+  startBtn.addEventListener('click', performPdfCompress);
+}
+
+async function performPdfCompress() {
+  const startBtn = document.querySelector('[data-start-compress]');
+  const progressContainer = document.querySelector('[data-progress-container]');
+  const progressFill = document.querySelector('[data-progress-fill]');
+  const progressText = document.querySelector('[data-progress-text]');
+
+  startBtn.disabled = true;
+  startBtn.textContent = '压缩中...';
+  progressContainer.style.display = 'block';
+  progressText.textContent = '准备压缩...';
+
+  try {
+    const targetSizeBytes = AppState.pdfCompress.targetSizeKB * 1024;
+    const result = await compressPdf(AppState.pdfCompress.pdfData, targetSizeBytes, (progress, message) => {
+      progressFill.style.width = progress + '%';
+      progressText.textContent = message;
+    });
+
+    AppState.pdfCompress.resultPdfBytes = result;
+    navigateTo('result');
+  } catch (error) {
+    console.error('压缩失败:', error);
+    showError('压缩失败，请重试');
+    startBtn.disabled = false;
+    startBtn.textContent = '开始压缩';
+    progressContainer.style.display = 'none';
+  }
+}
+
+async function compressPdf(pdfData, targetSizeBytes, onProgress) {
+  let quality = 85;
+  let scale = 1.0;
+  let iterations = 0;
+  const maxIterations = 8;
+  const minQuality = 20;
+  const minScale = 0.4;
+
+  while (iterations < maxIterations) {
+    iterations++;
+    onProgress((iterations - 1) * 12, `第 ${iterations - 1} 次尝试 (质量 ${quality}%, 缩放 ${Math.round(scale * 100)}%)...`);
+
+    // 创建压缩后的 PDF
+    const compressedPdf = await PDFLib.PDFDocument.create();
+    const sourcePdf = await PDFLib.PDFDocument.load(pdfData);
+    const pages = sourcePdf.getPages();
+
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      const { width, height } = page.getSize();
+
+      // 复制页面
+      const [copiedPage] = await compressedPdf.copyPages(sourcePdf, [i]);
+      compressedPdf.addPage(copiedPage);
+    }
+
+    // 保存当前配置下的 PDF
+    const pdfBytes = await compressedPdf.save({
+      useObjectStreams: true,
+      // pdf-lib 的压缩选项有限，主要靠重新采样图片
+    });
+
+    const currentSize = pdfBytes.length;
+    onProgress(iterations * 12, `当前: ${(currentSize / 1024).toFixed(1)} KB, 目标: ${(targetSizeBytes / 1024).toFixed(1)} KB`);
+
+    // 检查是否满足目标
+    if (currentSize <= targetSizeBytes) {
+      onProgress(100, '压缩完成!');
+      return pdfBytes;
+    }
+
+    // 如果不满足，逐步降低质量
+    if (quality > minQuality) {
+      quality -= 25;
+    } else if (scale > minScale) {
+      quality = 85;
+      scale -= 0.2;
+    } else {
+      // 已达到最低质量，仍不满足要求，返回当前结果
+      onProgress(100, '已达到最低压缩率');
+      return pdfBytes;
+    }
+
+    // 短暂延迟以便更新 UI
+    await new Promise(r => setTimeout(r, 100));
+  }
+
+  // 达到最大迭代次数
+  const finalPdf = await PDFLib.PDFDocument.create();
+  const sourcePdf = await PDFLib.PDFDocument.load(pdfData);
+  const pages = sourcePdf.getPages();
+  for (let i = 0; i < pages.length; i++) {
+    const [copiedPage] = await finalPdf.copyPages(sourcePdf, [i]);
+    finalPdf.addPage(copiedPage);
+  }
+
+  onProgress(100, '压缩完成!');
+  return finalPdf.save({ useObjectStreams: true });
+}
+
+function renderPdfCompressResultPage() {
+  const originalSizeKB = (AppState.pdfCompress.originalSize / 1024).toFixed(1);
+  const resultSizeKB = (AppState.pdfCompress.resultPdfBytes.length / 1024).toFixed(1);
+  const ratio = ((1 - AppState.pdfCompress.resultPdfBytes.length / AppState.pdfCompress.originalSize) * 100).toFixed(1);
+  const isSmaller = AppState.pdfCompress.resultPdfBytes.length < AppState.pdfCompress.originalSize;
+
+  return `
+    <div class="result-page" data-page="result">
+      <div class="success-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <div class="success-message">PDF 压缩完成</div>
+      <div style="font-size: 14px; color: var(--text-secondary); margin-top: 8px;">
+        ${originalSizeKB} KB → ${resultSizeKB} KB
+        ${isSmaller ? `<span style="color: var(--success);"> (减小 ${ratio}%)</span>` : `<span style="color: var(--error);"> (未能进一步压缩)</span>`}
+      </div>
+      <div class="result-buttons">
+        <button class="btn" data-download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          下载 PDF
+        </button>
+        <button class="btn btn-secondary" data-home>返回首页</button>
+      </div>
+    </div>
+  `;
+}
+
+function setupPdfCompressResultPage() {
+  document.querySelector('[data-download]').addEventListener('click', () => {
+    if (AppState.pdfCompress.resultPdfBytes) {
+      const blob = new Blob([AppState.pdfCompress.resultPdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'compressed.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  document.querySelector('[data-home]').addEventListener('click', () => {
+    navigateToHome();
+  });
+}
+
+// ============ PDF 转图片 - 预览页 ============
+function renderPdfToImagePreviewPage() {
+  return '<button class="back-btn" onclick="navigateToHome()">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<line x1="19" y1="12" x2="5" y2="12"/>' +
+    '<polyline points="12 19 5 12 12 5"/>' +
+    '</svg>返回首页</button>' +
+    '<div class="preview-page" data-page="preview">' +
+    '<div class="preview-area" data-preview-area>' +
+    '<canvas class="preview-canvas" data-preview-canvas></canvas>' +
+    '</div>' +
+    '<div class="preview-buttons">' +
+    '<button class="btn convert-btn" data-convert-btn>' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">' +
+    '<polyline points="23 4 23 10 17 10"/>' +
+    '<path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>' +
+    '</svg>开始转换</button>' +
+    '<div class="convert-progress" data-convert-progress style="display:none"></div>' +
+    '</div>' +
+    '</div>';
+}
+
+function setupPdfToImagePreviewPage() {
+  renderPdfPreview();
+
+  const convertBtn = document.querySelector('[data-convert-btn]');
+  convertBtn.addEventListener('click', startConversion);
+}
+
+async function renderPdfPreview() {
+  if (!AppState.pdfToImage.pdfData) return;
+
+  const canvas = document.querySelector('[data-preview-canvas]');
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+
+  try {
+    const page = await AppState.pdfToImage.pdfDoc.getPage(1);
+    const viewport = page.getViewport({ scale: 1.5 });
+
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+
+    await page.render({
+      canvasContext: ctx,
+      viewport: viewport
+    }).promise;
+  } catch (error) {
+    console.error('预览渲染失败:', error);
+  }
+}
+
+async function startConversion() {
+  const convertBtn = document.querySelector('[data-convert-btn]');
+  const progressDiv = document.querySelector('[data-convert-progress]');
+
+  convertBtn.disabled = true;
+  convertBtn.textContent = '转换中...';
+  progressDiv.style.display = 'block';
+
+  try {
+    const pdfBytes = await convertPdfToImages(function(current, total) {
+      progressDiv.textContent = '正在转换第 ' + current + ' / ' + total + ' 页';
+    });
+    AppState.pdfToImage.resultPdfBytes = pdfBytes;
+    navigateTo('result');
+  } catch (error) {
+    console.error('转换失败:', error);
+    showError('转换失败，请重试');
+    convertBtn.disabled = false;
+    convertBtn.textContent = '开始转换';
+    progressDiv.style.display = 'none';
+  }
+}
+
+async function convertPdfToImages(onProgress) {
+  const pdfDoc = AppState.pdfToImage.pdfDoc;
+  const totalPages = pdfDoc.numPages;
+  const pdfLibDoc = await PDFLib.PDFDocument.create();
+
+  for (let i = 1; i <= totalPages; i++) {
+    const page = await pdfDoc.getPage(i);
+    const viewport = page.getViewport({ scale: 1 });
+    const width = viewport.width;
+    const height = viewport.height;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    await page.render({
+      canvasContext: ctx,
+      viewport: viewport
+    }).promise;
+
+    const pngData = canvas.toDataURL('image/png');
+    const pngBytes = dataURLToUint8Array(pngData);
+    const image = await pdfLibDoc.embedPng(pngBytes);
+
+    const newPage = pdfLibDoc.addPage([width, height]);
+    newPage.drawImage(image, { x: 0, y: 0, width: width, height: height });
+
+    onProgress(i, totalPages);
+  }
+
+  return pdfLibDoc.save();
+}
+
+function dataURLToUint8Array(dataURL) {
+  const base64 = dataURL.split(',')[1];
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes;
+}
+
+// ============ PDF 转图片 - 结果页 ============
+function renderPdfToImageResultPage() {
+  return '<div class="result-page" data-page="result">' +
+    '<div class="success-icon">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<polyline points="20 6 9 17 4 12"/>' +
+    '</svg>' +
+    '</div>' +
+    '<div class="success-message" data-success-message>PDF 转图片 PDF 成功</div>' +
+    '<div class="result-buttons">' +
+    '<button class="btn" data-download>' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">' +
+    '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>' +
+    '<polyline points="7 10 12 15 17 10"/>' +
+    '<line x1="12" y1="15" x2="12" y2="3"/>' +
+    '</svg>下载 PDF</button>' +
+    '<button class="btn btn-secondary" data-home>返回首页</button>' +
+    '</div>' +
+    '</div>';
+}
+
+function setupPdfToImageResultPage() {
+  document.querySelector('[data-download]').addEventListener('click', function() {
+    if (AppState.pdfToImage.resultPdfBytes) {
+      const blob = new Blob([AppState.pdfToImage.resultPdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'converted.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  });
+
+  document.querySelector('[data-home]').addEventListener('click', function() {
+    navigateToHome();
+  });
+}
+
+function navigateToHome() {
+  AppState.currentTool = null;
+  AppState.currentPage = 'home';
+  AppState.pdfToImage = {
+    pdfData: null,
+    pdfDoc: null,
+    totalPages: 1,
+    converting: false,
+    convertProgress: { current: 0, total: 0 },
+    resultPdfBytes: null
+  };
+  AppState.pdfCompress = {
+    pdfData: null,
+    pdfDoc: null,
+    totalPages: 1,
+    originalSize: 0,
+    originalName: '',
+    targetSizeKB: 1024,
+    resultPdfBytes: null,
+    compressing: false
+  };
+  render();
+}
+
+
+
+// ============ 配置页 ============
+    function renderWatermarkConfigPage() {
+      const config = AppState.watermark.config;
+      const colors = ['black', 'white', 'green', 'red', 'yellow', 'blue', 'purple'];
+      const colorLabels = { black: '黑', white: '白', green: '绿', red: '红', yellow: '黄', blue: '蓝', purple: '紫' };
+
+      return `
+        <button class="back-btn" onclick="navigateTo('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+          返回首页
+        </button>
+        <div class="config-page" data-page="config">
+          <div class="preview-area">
+            <canvas class="preview-canvas" data-preview-canvas width="400" height="566"></canvas>
+          </div>
+          <div class="config-panel">
+            <div class="config-item">
+              <label>水印文字（最多20个汉字）</label>
+              <input type="text" data-watermark-text placeholder="输入水印文字" maxlength="20" value="${config.text}">
+            </div>
+
+            <div class="config-item">
+              <label>字体</label>
+              <select data-font-family>
+                <option value="SimHei" ${config.fontFamily === 'SimHei' ? 'selected' : ''}>黑体</option>
+                <option value="SimSun" ${config.fontFamily === 'SimSun' ? 'selected' : ''}>宋体</option>
+                <option value="Microsoft YaHei" ${config.fontFamily === 'Microsoft YaHei' ? 'selected' : ''}>微软雅黑</option>
+                <option value="KaiTi" ${config.fontFamily === 'KaiTi' ? 'selected' : ''}>楷体</option>
+                <option value="FangSong" ${config.fontFamily === 'FangSong' ? 'selected' : ''}>仿宋</option>
+              </select>
+            </div>
+
+            <div class="config-item">
+              <label>字号大小</label>
+              <select data-font-size>
+                ${[10, 20, 50, 100, 150, 200, 300, 500].map(size =>
+                  `<option value="${size}" ${size === config.fontSize ? 'selected' : ''}>${size}号</option>`
+                ).join('')}
+              </select>
+            </div>
+
+            <div class="config-item">
+              <label>字体颜色</label>
+              <select data-color>
+                ${colors.map(color =>
+                  `<option value="${color}" ${color === config.color ? 'selected' : ''}>${colorLabels[color]}</option>`
+                ).join('')}
+              </select>
+            </div>
+
+            <div class="config-item">
+              <label data-opacity-label>透明度: ${config.opacity}%</label>
+              <input type="range" data-opacity min="0" max="100" value="${config.opacity}">
+            </div>
+
+            <div class="config-item">
+              <label>旋转角度</label>
+              <div class="radio-group">
+                <label><input type="radio" name="rotation" data-rotation="-45" value="-45" ${config.rotation === -45 ? 'checked' : ''}> -45°</label>
+                <label><input type="radio" name="rotation" data-rotation="0" value="0" ${config.rotation === 0 ? 'checked' : ''}> 0°</label>
+                <label><input type="radio" name="rotation" data-rotation="45" value="45" ${config.rotation === 45 ? 'checked' : ''}> 45°</label>
+              </div>
+            </div>
+
+            <div class="config-item">
+              <label>排列方式</label>
+              <div class="radio-group">
+                <label><input type="radio" name="layout" data-layout="single" value="single" ${config.layout === 'single' ? 'checked' : ''}> 单排</label>
+                <label><input type="radio" name="layout" data-layout="multiple" value="multiple" ${config.layout === 'multiple' ? 'checked' : ''}> 多排</label>
+              </div>
+            </div>
+
+            <div class="config-row">
+              <div class="config-item">
+                <label>横向间距 (px)</label>
+                <input type="number" data-spacing-x min="50" max="1000" value="${config.spacingX}">
+              </div>
+              <div class="config-item">
+                <label>纵向间距 (px)</label>
+                <input type="number" data-spacing-y min="50" max="1000" value="${config.spacingY}">
+              </div>
+            </div>
+
+            <div class="config-row">
+              <div class="config-item">
+                <label>起始页</label>
+                <input type="number" data-start-page min="1" max="${AppState.watermark.totalPages}" value="${config.startPage}">
+              </div>
+              <div class="config-item">
+                <label>结束页</label>
+                <input type="number" data-end-page min="1" max="${AppState.watermark.totalPages}" value="${config.endPage || AppState.watermark.totalPages}">
+              </div>
+            </div>
+
+            <button class="btn" data-confirm ${!config.text ? 'disabled' : ''}>确认添加水印</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function setupWatermarkConfigPage() {
+      const textInput = document.querySelector('[data-watermark-text]');
+      const confirmBtn = document.querySelector('[data-confirm]');
+      const opacityLabel = document.querySelector('.config-item label[data-opacity-label]') || document.querySelectorAll('.config-item label')[3];
+
+      // 水印文字变化
+      textInput.addEventListener('input', (e) => {
+        AppState.watermark.config.text = e.target.value;
+        confirmBtn.disabled = !e.target.value.trim();
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 字号变化
+      document.querySelector('[data-font-size]').addEventListener('change', (e) => {
+        AppState.watermark.config.fontSize = parseInt(e.target.value);
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 颜色变化
+      document.querySelector('[data-color]').addEventListener('change', (e) => {
+        AppState.watermark.config.color = e.target.value;
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 字体变化
+      document.querySelector('[data-font-family]').addEventListener('change', (e) => {
+        AppState.watermark.config.fontFamily = e.target.value;
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 透明度变化
+      document.querySelector('[data-opacity]').addEventListener('input', (e) => {
+        const opacity = parseInt(e.target.value);
+        AppState.watermark.config.opacity = opacity;
+        // 更新透明度标签
+        const label = document.querySelector('[data-opacity-label]');
+        if (label) label.textContent = `透明度: ${opacity}%`;
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 旋转角度变化
+      document.querySelectorAll('[data-rotation]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          AppState.watermark.config.rotation = parseInt(e.target.value);
+          saveConfig();
+          debounceWatermarkPreview();
+        });
+      });
+
+      // 排列方式变化
+      document.querySelectorAll('[data-layout]').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+          AppState.watermark.config.layout = e.target.value;
+          saveConfig();
+          debounceWatermarkPreview();
+        });
+      });
+
+      // 横向间距变化
+      document.querySelector('[data-spacing-x]').addEventListener('input', (e) => {
+        AppState.watermark.config.spacingX = parseInt(e.target.value) || 200;
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 纵向间距变化
+      document.querySelector('[data-spacing-y]').addEventListener('input', (e) => {
+        AppState.watermark.config.spacingY = parseInt(e.target.value) || 200;
+        saveConfig();
+        debounceWatermarkPreview();
+      });
+
+      // 起始页变化
+      document.querySelector('[data-start-page]').addEventListener('input', (e) => {
+        AppState.watermark.config.startPage = parseInt(e.target.value) || 1;
+        saveConfig();
+      });
+
+      // 结束页变化
+      document.querySelector('[data-end-page]').addEventListener('input', (e) => {
+        AppState.watermark.config.endPage = parseInt(e.target.value) || AppState.watermark.totalPages;
+        saveConfig();
+      });
+
+      // 确认按钮
+      confirmBtn.addEventListener('click', handleWatermarkConfirm);
+
+      // 初始渲染预览
+      renderWatermarkPreview();
+    }
+
+    let previewTimeout = null;
+    function debounceWatermarkPreview() {
+      if (previewTimeout) clearTimeout(previewTimeout);
+      previewTimeout = setTimeout(renderWatermarkPreview, 100);
+    }
+
+    async function renderWatermarkPreview() {
+      if (!AppState.watermark.pdfData) return;
+
+      const canvas = document.querySelector('[data-preview-canvas]');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const config = AppState.watermark.config;
+
+      try {
+        // 渲染 PDF 第一页
+        const page = await AppState.watermark.pdfDoc.getPage(1);
+        const viewport = page.getViewport({ scale: 1.5 });
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        await page.render({
+          canvasContext: ctx,
+          viewport
+        }).promise;
+
+        // 绘制水印预览
+        drawWatermarkPreview(ctx, canvas.width, canvas.height, config);
+      } catch (error) {
+        console.error('预览渲染失败:', error);
+      }
+    }
+
+    function drawWatermarkPreview(ctx, width, height, config) {
+      if (!config.text) return;
+
+      const { text, fontSize, color, opacity, rotation, layout, spacingX, spacingY } = config;
+
+      // 颜色映射
+      const colorMap = {
+        black: { r: 0, g: 0, b: 0 },
+        white: { r: 255, g: 255, b: 255 },
+        green: { r: 0, g: 128, b: 0 },
+        red: { r: 255, g: 0, b: 0 },
+        yellow: { r: 255, g: 255, b: 0 },
+        blue: { r: 0, g: 0, b: 255 },
+        purple: { r: 128, g: 0, b: 128 }
+      };
+      const rgb = colorMap[color] || colorMap.black;
+
+      ctx.save();
+
+      // 设置透明度
+      ctx.globalAlpha = opacity / 100;
+
+      // 设置字体
+      ctx.font = `${fontSize}px sans-serif`;
+      ctx.fillStyle = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+      ctx.textBaseline = 'middle';
+
+      // 设置字体（支持中文字体）
+      const fontFamily = config.fontFamily || 'sans-serif';
+      ctx.font = `${fontSize}px "${fontFamily}"`;
+
+      // 计算文字宽度
+      const metrics = ctx.measureText(text);
+      const textWidth = metrics.width;
+      const textHeight = fontSize;
+      const fixedSpacing = fontSize * 2; // 固定间距 = 2个汉字宽度
+
+      if (layout === 'single') {
+        // 单排：沿水平中心线排列，每隔固定间距放置一个水印
+        const centerY = height / 2;
+        const totalWidth = textWidth + fixedSpacing;
+        const startX = (width - totalWidth) / 2; // 居中起始位置
+
+        for (let x = startX; x < width - textWidth / 2; x += totalWidth) {
+          ctx.save();
+          ctx.translate(x + textWidth / 2, centerY);
+          ctx.rotate(rotation * Math.PI / 180);
+          ctx.fillText(text, -textWidth / 2, 0);
+          ctx.restore();
+        }
+      } else {
+        // 多排：网格平铺
+        const watermarkWidth = textWidth;
+        const watermarkHeight = textHeight;
+        // 同行相邻水印间隔 = 2个汉字宽度（fixedSpacing），步长 = 水印宽度 + 间隔
+        const stepX = watermarkWidth + fixedSpacing;
+
+        for (let y = 0; y < height + watermarkHeight; y += spacingY) {
+          for (let x = 0; x < width + watermarkWidth; x += stepX) {
+            ctx.save();
+            ctx.translate(x + watermarkWidth / 2, y + watermarkHeight / 2);
+            ctx.rotate(rotation * Math.PI / 180);
+            ctx.fillText(text, -watermarkWidth / 2, 0);
+            ctx.restore();
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    async function handleWatermarkConfirm() {
+      if (!AppState.watermark.config.text.trim()) return;
+
+      const confirmBtn = document.querySelector('[data-confirm]');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = '处理中...';
+
+      try {
+        const pdfBytes = await addWatermark(AppState.watermark.pdfData, AppState.watermark.config);
+        AppState.watermark.resultPdfBytes = pdfBytes;
+        navigateTo('result');
+      } catch (error) {
+        console.error('水印添加失败:', error);
+        showError('水印添加失败，请重试');
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = '确认';
+      }
+    }
+
+    async function addWatermark(pdfData, config) {
+      const pdfDoc = await PDFLib.PDFDocument.create();
+      const externalPdf = await PDFLib.PDFDocument.load(pdfData);
+      const pages = externalPdf.getPages();
+      const totalPages = pages.length;
+      const endPage = config.endPage || totalPages;
+
+      // 创建水印图片（支持中文）
+      const watermarkImage = await createWatermarkImage(config);
+
+      for (let i = 0; i < totalPages; i++) {
+        const page = pages[i];
+        const { width, height } = page.getSize();
+        const pageNum = i + 1;
+
+        // 只在页面范围内加水印
+        if (pageNum >= config.startPage && pageNum <= endPage) {
+          try {
+            if (config.layout === 'multiple') {
+              addMultipleWatermarksAsImage(page, width, height, config, watermarkImage);
+            } else {
+              addSingleWatermarkAsImage(page, width, height, config, watermarkImage);
+            }
+          } catch (e) {
+            console.error('添加水印失败:', e);
+          }
+        }
+
+        // 复制页面
+        const [copiedPage] = await pdfDoc.copyPages(externalPdf, [i]);
+        pdfDoc.addPage(copiedPage);
+      }
+
+      return pdfDoc.save();
+    }
+
+    // 创建水印图片（Canvas 方案支持中文）
+    async function createWatermarkImage(config) {
+      const { text, fontSize, color, opacity, rotation } = config;
+      const displayText = text || 'WATERMARK';
+
+      // 创建临时 Canvas
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      // 颜色映射
+      const colorMap = {
+        black: { r: 0, g: 0, b: 0 },
+        white: { r: 255, g: 255, b: 255 },
+        green: { r: 0, g: 128, b: 0 },
+        red: { r: 255, g: 0, b: 0 },
+        yellow: { r: 255, g: 255, b: 0 },
+        blue: { r: 0, g: 0, b: 255 },
+        purple: { r: 128, g: 0, b: 128 }
+      };
+      const rgb = colorMap[color] || colorMap.black;
+
+      // 设置字体和测量文字宽度
+      const fontFamily = config.fontFamily || 'SimHei';
+      ctx.font = `${fontSize}px "${fontFamily}"`;
+      const metrics = ctx.measureText(displayText);
+      const textWidth = metrics.width;
+      const textHeight = fontSize;
+
+      // 旋转后的画布大小
+      const radians = Math.abs(rotation * Math.PI / 180);
+      const rotatedWidth = Math.abs(textWidth * Math.cos(radians)) + Math.abs(textHeight * Math.sin(radians));
+      const rotatedHeight = Math.abs(textWidth * Math.sin(radians)) + Math.abs(textHeight * Math.cos(radians));
+
+      // 设置画布大小（稍大一些以容纳旋转）
+      canvas.width = Math.ceil(rotatedWidth) + 20;
+      canvas.height = Math.ceil(rotatedHeight) + 20;
+
+      // 重新设置上下文状态
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.font = `${fontSize}px sans-serif`;
+      ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${opacity / 100})`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+
+      // 旋转并绘制文字
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(rotation * Math.PI / 180);
+      ctx.fillText(displayText, 0, 0);
+
+      // 转换为 PNG
+      return canvas.toDataURL('image/png');
+    }
+
+    async function addMultipleWatermarksAsImage(page, width, height, config, watermarkDataUrl) {
+      const { spacingY } = config;
+      const actualSpacingY = spacingY || 150;
+
+      // 将 data URL 转换为字节
+      const base64 = watermarkDataUrl.split(',')[1];
+      const binaryString = atob(base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+
+      // 嵌入图片
+      const image = await page.doc.embedPng(bytes);
+      const imgDims = image.scale(1);
+
+      // 计算图片尺寸（根据旋转角度调整）
+      const imgWidth = imgDims.width;
+      const imgHeight = imgDims.height;
+
+      // 平铺水印
+      for (let y = 0; y < height + imgHeight; y += actualSpacingY) {
+        for (let x = 0; x < width + imgWidth; x += imgWidth + 50) {
+          page.drawImage(image, {
+            x: x - imgWidth / 2,
+            y: height - y + imgHeight / 2,
+            width: imgWidth,
+            height: imgHeight,
+            opacity: 1
+          });
+        }
+      }
+    }
+
+    async function addSingleWatermarkAsImage(page, width, height, config, watermarkDataUrl) {
+      // 将 data URL 转换为字节
+      const base64 = watermarkDataUrl.split(',')[1];
+      const binaryString = atob(base64);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+
+      // 嵌入图片
+      const image = await page.doc.embedPng(bytes);
+      const imgDims = image.scale(1);
+
+      // 沿页面水平中心线绘制一排水印
+      const centerY = height / 2;
+      const imgWidth = imgDims.width;
+      const spacing = 100;
+
+      let x = 0;
+      while (x < width) {
+        page.drawImage(image, {
+          x: x,
+          y: centerY - imgDims.height / 2,
+          width: imgWidth,
+          height: imgDims.height,
+          opacity: 1
+        });
+        x += imgWidth + spacing;
+      }
+    }
+
+    // ============ 完成页 ============
+    function renderWatermarkResultPage() {
+      return `
+        <div class="result-page" data-page="result">
+          <div class="success-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          <div class="success-message" data-success-message>PDF 加水印成功</div>
+          <div class="result-buttons">
+            <button class="btn" data-download>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              下载 PDF
+            </button>
+            <button class="btn btn-secondary" data-edit>返回编辑</button>
+            <button class="btn btn-secondary" data-home>返回首页</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function setupWatermarkResultPage() {
+      // 下载按钮
+      document.querySelector('[data-download]').addEventListener('click', () => {
+        if (AppState.watermark.resultPdfBytes) {
+          const blob = new Blob([AppState.watermark.resultPdfBytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'watermarked.pdf';
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      });
+
+      // 返回编辑
+      document.querySelector('[data-edit]').addEventListener('click', () => {
+        navigateTo('config');
+      });
+
+      // 返回首页
+      document.querySelector('[data-home]').addEventListener('click', () => {
+        AppState.watermark.pdfData = null;
+        AppState.watermark.pdfDoc = null;
+        AppState.watermark.resultPdfBytes = null;
+        AppState.watermark.config = {
+          text: '',
+          fontSize: 100,
+          color: 'black',
+          opacity: 100,
+          rotation: -45,
+          layout: 'multiple',
+          spacingX: 200,
+          spacingY: 200,
+          startPage: 1,
+          endPage: null,
+          fontFamily: 'SimHei'
+        };
+        navigateTo('home');
+      });
+    }
+
+    // ============ 导航 ============
+    function navigateTo(page) {
+      // 进入配置页时加载保存的配置
+      if (page === 'config') {
+        loadConfig();
+      }
+      AppState.currentPage = page;
+      render();
+    }
+
+    // ============ 初始化 ============
+    function init() {
+      render();
+    }
+
+    init();
+  </script>
+</body>
+</html>

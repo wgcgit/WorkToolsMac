@@ -1,0 +1,39 @@
+# 换行符统一成 LF。
+#
+# 为什么重要：
+#   1. setup-mac.sh 是要在 macOS 上跑的。带 CRLF 的 shell 脚本在 macOS 上会直接报
+#      `bad interpreter: /bin/bash^M`，脚本根本跑不起来。
+#   2. 这台 Windows 上 git 的 core.autocrlf=true，checkout 时会把 LF 转成 CRLF，
+#      那样打包出来的 .sh 就是坏的。.gitattributes 可以把这个行为覆盖掉。
+#
+# 二进制文件要标成 binary，否则 git 会尝试做换行符转换，把文件弄坏。
+
+* text=auto eol=lf
+
+# shell 脚本必须保持 LF
+*.sh text eol=lf
+
+# 二进制文件，不做任何转换
+*.icns binary
+*.ico binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.woff2 binary
+*.woff binary
+*.ttf binary
+*.otf binary
+*.node binary
+*.dll binary
+*.dylib binary
+*.exe binary
+*.zip binary
+*.gz binary
+*.pdf binary
+*.mp3 binary
+*.mp4 binary
+*.wav binary
+
+# 已经压过的 JS 库，保持原样（虽然转 LF 也不会坏，但没必要动）
+app/libs/*.min.js -text

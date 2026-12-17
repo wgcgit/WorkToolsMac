@@ -1,0 +1,292 @@
+# 决策记录
+
+> 这个文件记录我在**没有你拍板**的情况下替项目做的所有选择。
+> 早上你醒来如果想推翻某个决定，直接改这里对应的条目、或告诉我改哪条即可。
+
+每条格式：
+
+- **决定**：我选了什么
+- **为什么**：依据
+- **怎么改**：要推翻它需要动哪里
+
+---
+
+## D-001 · 签名方式：临时签名（ad-hoc），不用 Apple 开发者证书
+
+- **决定**：`package.json` → `build.mac.identity = "-"`，同时 `hardenedRuntime = false`。
+- **为什么**：
+  - 你没有 Apple 开发者账号（99 美元/年），拿不到 Developer ID 证书。
+  - electron-builder 的默认行为是「找不到证书就**完全跳过签名**」，没有自动降级到临时签名
+    （见 `node_modules/app-builder-lib/out/mac/MacTargetHelper.js` 里 `identity == null` 分支）。
+  - 在 Apple Silicon（arm64）上，**没签名的 app 会被系统判定为「已损坏」直接拒绝启动**，
+    因为 arm64 要求所有可执行代码都有签名（至少临时签名）。
+- **怎么改**：等你以后买了开发者证书，把 `identity` 换成证书名（如 `Developer ID Application: 你的名字`），
+  并把 `hardenedRuntime` 改回 `true` 即可。
+
+## D-002 · `hardenedRuntime = false`
+
+- **决定**：`build.mac.hardenedRuntime = false`。
+- **为什么**：临时签名 + 硬运行时 = 强制「库校验」，会拒绝加载 Electron 官方预编译的框架
+  （它们的签名主体跟你的 app 不同），应用直接起不来。electron-builder 自己在
+  `MacTargetHelper.js` 里就警告了这一点，并给了两个解法：关掉硬运行时，或加
+  `com.apple.security.cs.disable-library-validation` 权限。我两个都做了（见 D-003），双保险。
+- **怎么改**：如果你要上架 Mac App Store，这里必须改成 `true`。
+
+## D-003 · 自带 entitlements 文件（3 个权限）
+
+- **决定**：新增 `build/entitlements.mac.plist`，包含
+  `allow-jit` / `allow-unsigned-executable-memory` / `disable-library-validation`。
+- **为什么**：
+  - `allow-jit` + `allow-unsigned-executable-memory`：Electron 的 V8 引擎要 JIT 编译 JS，
+    arm64 上不给这两个权限会启动失败。
+  - `disable-library-validation`：放行 Electron 官方框架和 sherpa-onnx 的 `.node`/`.dylib`。
+  - 这三个正好等于 electron-builder 自带模板 `app-builder-lib/templates/entitlements.mac.plist` 的内容，
+    我显式写出来是为了「看得见、改得动」，不依赖版本升级时的模板变化。
+- **怎么改**：直接编辑这个 plist。
+
+## D-004 · 打包用 `dmg` + `zip` 两个目标
+
+- **决定**：`build.mac.target = ["dmg", "zip"]`。
+- **为什么**：dmg 是 Mac 上最常见的「拖进应用程序」安装包（对小白最友好）；
+  zip 作为备用，万一 dmg 制作环节出问题，至少有个能解开的包。
+- **怎么改**：`build.mac.target` 数组增减。
+
+## D-005 · ffmpeg 随包分发，不依赖用户自己装
+
+- **决定**：`build.mac.extraResources` 把 `vendor/ffmpeg` 拷到 `Contents/Resources/bin/ffmpeg`；
+  运行时按「环境变量 → 打包路径 → 项目 vendor/ → node_modules → 系统 PATH」顺序找。
+- **为什么**：小白不会装 ffmpeg。随包走最省事。
+- **怎么改**：改 `electron/lib/ffmpeg.js` 里的查找顺序。
+  （注：D-016 把 ffmpeg 的存放位置从 `node_modules/ffmpeg-static/` 改到了项目自己的 `vendor/`，
+  原因见那条。这条里的路径以 D-016 为准。）
+
+## D-006 · 识别模型放用户家目录，不进安装包
+
+- **决定**：模型下载到 `~/.worktools/models/`，不放进 `.app`。
+- **为什么**：模型有 230 MB，塞进安装包会让 dmg 变成 300 MB+，拖拽安装很慢；
+  而且模型是可以增量更新的，放外面更灵活。首次运行会自动下载。
+- **怎么改**：`scripts/fetch-models.mjs` 里的目录常量。
+
+## D-007 · 一键脚本 `scripts/setup-mac.sh`
+
+- **决定**：把「装依赖 → 下 ffmpeg → 下模型 → 打包」串成一个脚本，
+  并把 Electron / ffmpeg / 模型三个下载源都指到国内镜像。
+- **为什么**：
+  - 国内直连 GitHub 会超时，`ffmpeg-static` 的 postinstall 失败会**直接让整个 `npm install` 中断**，
+    这是最容易卡住小白的地方。
+  - 脚本里还处理了「从 Windows 拷过来的 node_modules 没有 mac 原生模块」的情况，自动重装。
+- **怎么改**：编辑 `scripts/setup-mac.sh`。
+
+## D-008 · 打包时禁用时间戳（`--timestamp=none`）
+
+- **决定**：`build.mac.timestamp = "none"`。
+- **为什么**：osx-sign 每次签文件都会默认加 `--timestamp`，这会让 codesign 去连
+  苹果的时间戳服务器（timestamp.apple.com）。国内网络下这一步**不是报错，而是卡住不动**，
+  表现就是「打包卡在 signing 那一行几个小时」。`none` 是 codesign 官方支持的值，
+  意思是「不要时间戳」，临时签名本来也不需要它。
+- **怎么改**：删掉这一行即可（但打包会变慢/可能卡住）。
+
+## D-009 · 明确关掉公证（notarize）
+
+- **决定**：`build.mac.notarize = false`。
+- **为什么**：公证必须要有付费的开发者证书和苹果账号，我们没有。
+  写 `false` 是让 electron-builder 跳过这步并打印一行说明，而不是它自己去猜配置、
+  尝试连苹果服务器然后失败。
+- **怎么改**：以后有证书时删掉这行。
+
+## D-010 · 打包时顺带把 `app.asar` 排除在 codesign 之外
+
+- **决定**：`build.mac.signIgnore` 排除 `app\.asar$`（只排除这一个文件，其余照签）。
+- **为什么**（这条我反复查证过，机制跟我一开始写的不太一样，以这里为准）：
+  - 我读了 `@electron/osx-sign` 1.3.3 的源码：`walkAsync()` 从 `Contents/` 开始**递归遍历所有子目录**，
+    对每个文件用 `isbinaryfile` 判断「像不像二进制」，像的就交给 `codesign` 逐个签。
+  - `app.asar` **会被判定成二进制**：它的头 4 个字节是 `04 00 00 00`，
+    第 2 个字节就是 `0x00`（我实测 `isbinaryfile` 返回 `true`）。
+  - 所以 osx-sign **确实会把 `app.asar` 递给 codesign**。而按 Apple 的签名模型，
+    `Contents/Resources/` 下的东西是**当数据封存（seal）**的，不是代码 ——
+    codesign 拿一个非 Mach-O 文件当代码签，会报 `not a Mach-O file`。
+  - 排除掉它既符合 Apple 的模型，也顺带免掉了「codesign 到底会不会拒签」这个不确定性。
+- **排除它安全吗？** 安全。`app.asar` 虽然不被单独签名，但打包应用时
+  electron-builder 会对整个 `.app` 签一次，那一次会把 `Contents/Resources/` 下
+  **所有文件（包括 `app.asar`）按哈希封进 CodeResources**。数据封存不受影响。
+- **会不会误伤原生模块？** 不会。`signIgnore` 匹配的是**完整路径**，
+  正则是 `app\.asar$`（必须以 `app.asar` **结尾**）。我实测过这几种路径：
+
+  | 路径 | 结果 |
+  |---|---|
+  | `Contents/Resources/app.asar` | 跳过（正确） |
+  | `Contents/Resources/app.asar.unpacked/.../sherpa-onnx.node` | **会签**（正确） |
+  | `Contents/Resources/app.asar.unpacked/.../libsherpa-onnx-c-api.dylib` | **会签**（正确） |
+  | `Contents/Frameworks/Electron Framework.framework/...` | **会签**（正确） |
+  | `Contents/Resources/bin/ffmpeg` | **会签**（正确） |
+  | `办公常用工具.app` | **会签**（正确） |
+
+  注意 `.node` / `.dylib` **必须**被签 —— Apple Silicon 上没签名的原生模块会被系统直接杀掉。
+- **怎么改**：删掉 `signIgnore` 即可（回到默认行为）。
+
+## D-011 · 不做 `npmRebuild`
+
+- **决定**：`build.npmRebuild = false`。
+- **为什么**：sherpa-onnx 的原生模块是**预编译**好的（`.node` / `.dylib` 直接可用），
+  在你的 Mac 上重新编译反而会失败（需要额外的编译工具链）。
+- **怎么改**：改 `build.npmRebuild`。
+
+## D-012 · 打包用 `asarUnpack` 放出原生模块
+
+- **决定**：`build.asarUnpack` 包含 `**/node_modules/sherpa-onnx-*/**`。
+- **为什么**：`.node` / `.dylib` 这类原生库**不能**被打进 asar 里（Electron 从 asar 里
+  加载不了动态库），得是真实文件。
+  （ffmpeg 那条已随 D-016 删除：ffmpeg 现在不走 node_modules，改由 `extraResources` 放，
+  本来就不在 asar 里。）
+- **怎么改**：改 `build.asarUnpack` 数组。
+
+## D-013 · Windows 也保留一份 `dir` 打包配置
+
+- **决定**：`build.win.target = ["dir"]`。
+- **为什么**：我在 Windows 上开发，保留一份免安装目录版方便我自测和回归验证；
+  用户在 Mac 上用不到，无害。
+- **怎么改**：删掉 `build.win` 整块。
+
+## D-014 · sherpa-onnx 的三个文件必须放在同一目录
+
+- **决定**：不做额外处理，依赖 npm 天然把
+  `sherpa-onnx-darwin-arm64` 整个包放在 `node_modules/sherpa-onnx-darwin-arm64/` 下，
+  于是 `sherpa-onnx.node`、`libsherpa-onnx-c-api.dylib`、`libonnxruntime.dylib` 天然同目录。
+- **为什么**：dylib 之间的引用用的是 `@rpath/...` + `LC_RPATH: @loader_path`，
+  `@loader_path` 就是「加载它的那个文件所在的目录」。三个文件一旦被拆散，运行时就找不到库。
+  npm 的扁平化安装保证了它们在一起。
+- **怎么改**：不要单独移动 `node_modules/sherpa-onnx-*` 里的文件。
+
+## D-015 · 用 `xattr -cr` 作为「打不开应用」的兜底手段
+
+- **决定**：README 里把 `xattr -cr "/Applications/办公常用工具.app"` 作为最后一道修复手段写清楚。
+- **为什么**：临时签名的 app 不受 Apple 信任，Gatekeeper 会拦。从网上下载的 dmg
+  还会带「隔离属性」，`xattr -cr` 一次清掉隔离标记和签名相关的扩展属性。
+- **怎么改**：README「常见问题」那节。
+
+## D-016 · ffmpeg 挪到项目自己的 `vendor/`，彻底不依赖 npm 的可选依赖
+
+- **决定**：把 `ffmpeg-static` 从依赖里**删掉**，改用 `scripts/fetch-ffmpeg.mjs`
+  把 ffmpeg 下到项目根目录的 `vendor/ffmpeg`（Windows 是 `vendor/ffmpeg.exe`）；
+  `build.mac.extraResources` / `build.win.extraResources` 改成从 `vendor/` 取。
+- **为什么**：这是一个**我在 Windows 上实测才发现的真 bug**，不是假想问题：
+  1. `ffmpeg-static` 是个 `optionalDependencies`，它的 postinstall 从 GitHub 拉二进制。
+     国内拉不动 → postinstall 失败 → **npm 会把这个包整个从 `node_modules` 里删掉**。
+  2. electron-builder 发现 `extraResources` 的源文件不存在时，
+     **只打一行 `file source doesn't exist` 就继续走** —— 打包照样「成功」。
+  3. 结果是打出来的应用里**没有 ffmpeg**，用户点「视频转音频」才报错，
+     而且错误现场跟真正的原因（打包时源文件没了）隔得很远，极难排查。
+  把二进制放到项目自己的 `vendor/`（已在 `.gitignore` 里）之后：
+  - npm 碰不到它，不会删；
+  - 源文件不在时，构建会因为「文件不存在」而明确失败（见 D-017）。
+- **怎么改**：`scripts/fetch-ffmpeg.mjs` 里的 `destPath()`，以及 `package.json`
+  里 `build.mac.extraResources` / `build.win.extraResources` 的 `from` 字段。
+
+## D-017 · 打包前加一道体检（preflight），缺东西就直接不打包
+
+- **决定**：新增 `scripts/preflight.mjs`，并把 `pack:mac` / `pack:win` / `pack:dir`
+  改成「先体检，再 electron-builder」。体检检查：ffmpeg 能不能真的执行、
+  当前平台的原生模块在不在、模型在不在（只提醒不拦）、图标在不在。
+- **为什么**：D-016 那类问题应该在**打包时**就炸出来，而不是在**用户点按钮时**才炸。
+  electron-builder 自己只会「警告 + 继续」，我们不能指望它兜住。
+- **怎么改**：`package.json` 里 `pack:*` 脚本，或 `scripts/preflight.mjs` 里的检查项。
+
+## D-018 · 应用图标：自己画了一个，预先转成 `.icns` / `.ico`
+
+- **决定**：新增 `build/icon.svg`（1024×1024 手写 SVG，蓝底 + 文档 + 声波），
+  用 electron-builder 的 `icons` 工具集转出 `build/icon.icns` 和 `build/icon.ico`，
+  并在 `build.mac.icon` / `build.win.icon` 里显式指定这两个文件。
+- **为什么**：
+  - 原来用的是 Electron 默认图标，一个工具箱应用长着 Electron 的脸不合适。
+  - **显式指定 `.icns` / `.ico` 很重要**：如果只把 `icon.svg` 放在 `build/` 目录，
+    electron-builder 的自动探测会走「icon.svg → 现场转换」这条路，
+    而转换需要联网下载 `icons` 工具集（国内容易失败）。指定成品文件就绕开了这一步。
+  - 我验证过 `.icns` 的结构完整（`ic04`→`ic14`，覆盖 16px 到 1024px），
+    也确认 `.ico` 里的 16/24/32/48/64/128/256 七个尺寸都真的嵌进了 exe。
+- **怎么改**：改 `build/icon.svg` 后重新生成（命令见 README），
+  或者直接换掉 `build/icon.icns` / `build/icon.ico` 两个文件。
+
+## D-019 · 用 `.npmrc` 配国内镜像，而不是每次手动 export
+
+- **决定**：新增 `.npmrc`，写入 `electron_mirror` / `electron_builder_binaries_mirror` /
+  `ffmpeg_binaries_url` 三个镜像地址和加大超时的 fetch 配置。
+- **为什么**：
+  - electron-builder 的 `getBinariesMirrorUrl()`（`app-builder-lib/out/util/electronGet.js`）
+    会依次读 `NPM_CONFIG_...` / `npm_config_...` / `npm_package_config_...` / 裸环境变量；
+    `@electron/get` 也认 `npm_config_electron_mirror`。`.npmrc` 里的键会自动变成
+    `npm_config_*` 环境变量，正好被它们读到。
+  - 我**实测过**：清空所有 electron-builder 缓存、并且不 export 任何环境变量，
+    只靠 `.npmrc` 就能成功下载并打包。
+  - 相比写在 `setup-mac.sh` 里的 `export`，`.npmrc` 对**所有** npm 命令都生效，
+    小白哪怕忘了跑脚本、或者手动敲 `npm install`，也不会卡在下载上。
+- **已知的小瑕疵**：npm 11 会打印 `npm warn Unknown project config "electron_mirror"`。
+  这只是**警告**，配置本身是生效的（实测确认）；npm 未来版本可能会要求改名，
+  到时看到这条警告不用慌。
+- **怎么改**：编辑 `.npmrc`。
+
+## D-020 · 加一个「打包产物自检」脚本
+
+- **决定**：新增 `scripts/smoke-packaged.mjs`（`npm run smoke:packaged`）。
+  它不是跑源码，而是把**已经打包好的应用**真的启动起来，通过 CDP 连进去，
+  逐项检查：
+  - app.asar 能不能加载（加载不了就是 asar 完整性校验挂了，Electron 直接起不来）
+  - 原生模块有没有正确解包到 `app.asar.unpacked`
+  - ffmpeg 有没有进 `Resources/bin`，而且**能不能真的执行**
+  - preload 桥接（`window.wt`）在打包后还能不能用
+  - 首页的五个工具入口齐不齐
+  - **真跑一遍两个新工具**：转 mp3、语音识别出文字
+- **为什么**：原来的 Playwright e2e 跑的是**源码目录**（`electron .`），
+  有一类问题它**根本测不到**：asar 完整性校验对不上、原生模块没解包、
+  ffmpeg 没进 Resources、preload 在打包后失效。
+  这些都是「打包之后才出现」的问题，必须拿打包产物去测。
+- **实测结果**：在 Windows 上打包后跑这个脚本，两个流水线都能跑通 ——
+  转码产出 36333 字节的 mp3，识别输出「今天下午3点，我们开会讨论项目进度。」。
+  这是目前**最接近你在 Mac 上实际使用**的一次验证。
+- **怎么改**：`scripts/smoke-packaged.mjs`。
+
+## D-021 · 补一个「重新生成图标」的脚本
+
+- **决定**：新增 `scripts/make-icons.mjs`（`npm run make:icons`），
+  直接调 electron-builder 自己的 `runIconsTool`，从 `build/icon.svg` 生成 `.icns` / `.ico`。
+- **为什么**：改图标时需要重新转格式，但 icons 工具集不是项目依赖，
+  是 electron-builder 按需下载的。直接调它的 API，下载源和校验和就跟 electron-builder
+  完全一致（自动走 `.npmrc` 里的镜像）。仓库里已经存好了转好的成品，
+  所以**正常打包根本不会触网下载图标工具**。
+- **怎么改**：`scripts/make-icons.mjs`。
+
+---
+
+## 补充说明：几个我查证过、但不构成决策的技术细节
+
+这些是我在读 electron-builder / osx-sign 源码时确认的事实，留在那儿备查：
+
+- **electron-builder 26.18.0 的 `identity: "-"` 有个已知缺陷**：
+  `macCodeSign.js` 里的 `findIdentity(certType, qualifier, keychain)` 会**先拿 qualifier 去钥匙串搜一遍**，
+  才轮到 `MacTargetHelper.findSigningIdentity` 里的 `qualifier === "-"` 临时签名兜底。
+  具体说，`_findIdentity()` 会找名字里**含有 "-"** 的证书 —— 如果你钥匙串里
+  有个名字带 `-` 的证书，它可能被误选中。
+  我们这台机器没有证书，实际走的就是临时签名，没踩到。
+- **`--timestamp=none` 必须用 `=` 连接**（不能写成 `--timestamp none`），
+  这是 codesign(1) 手册页的要求，也是 electron/osx-sign issue #163 里踩过的坑。
+  electron-builder 那边拼的正好是 `--timestamp=none`，格式是对的
+  （`@electron/osx-sign/dist/cjs/sign.js` 里 `'--timestamp=' + perFileOptions.timestamp`）。
+- **osx-sign 会递归扫描 `.app/Contents/` 下的所有文件**，
+  里面**没有**任何针对 asar 或 Resources 的特殊排除 ——
+  所以 D-010 里排除 `app.asar` 是必要的，不是多余的。
+- **`app.asar` 确实会被判定为「二进制文件」**（头 4 字节 `04 00 00 00`，第 2 个字节就是 0x00），
+  这正是它会被 osx-sign 盯上的原因（实测 `isbinaryfile` 返回 `true`）。
+- **`signIgnore` 在 electron-builder 26.18.0 里是真实存在的配置键**（不是网上说的 v27 才有的）：
+  `app-builder-lib/out/mac/MacTargetHelper.js:53` 读 `config.signIgnore`，
+  `scheme.json` 的 `MacConfiguration.properties.signIgnore` 也有定义，
+  描述是「Regex or an array of regex's that signal skipping signing a file」。
+  （网上有文章说它是 v27 才有的、或者该用 `sign.ignore` —— 那是针对 v27 的说法，
+  我们用的是 26.18.0，`signIgnore` 是对的。）
+
+---
+
+## 还没做的（留给你决定）
+
+- **自动更新**：没做。等你决定要不要发布版本、怎么分发再定。
+- **公证（notarize）**：必须先有付费开发者证书才能做。
+- **图标的美观度**：`build/icon.svg` 是我手画的，风格朴素（偏工具类软件）。
+  你要是想换成自己设计的图，改 SVG 后重新生成 `.icns` / `.ico` 就行（命令在 README）。

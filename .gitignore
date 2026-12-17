@@ -1,0 +1,11 @@
+node_modules/
+release/
+dist/
+vendor/
+shots/
+test-results/
+playwright-report/
+.tmp-preview/
+build/icon-preview.png
+.DS_Store
+*.log
