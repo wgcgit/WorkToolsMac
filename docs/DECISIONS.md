@@ -208,6 +208,11 @@
 
 ## D-019 · 用 `.npmrc` 配国内镜像，而不是每次手动 export
 
+> ⚠️ **这条已被 D-022 推翻。** 当时判断 `.npmrc` 最好，理由是「对所有 npm 命令都生效」。
+> 后来发现 npm 11 会对这些「npm 自己不认识的配置项」报警告，
+> 并明说**下一个大版本就不认了** —— 到 npm 12 这套写法会静默失效。
+> 现在改成用环境变量（`scripts/mirrors.mjs`）。以下原文保留，记录当时的判断过程。
+
 - **决定**：新增 `.npmrc`，写入 `electron_mirror` / `electron_builder_binaries_mirror` /
   `ffmpeg_binaries_url` 三个镜像地址和加大超时的 fetch 配置。
 - **为什么**：
