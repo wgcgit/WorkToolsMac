@@ -7,8 +7,8 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "electron .",
-    "dev": "electron . --dev",
+    "start": "node scripts/run-electron.mjs .",
+    "dev": "node scripts/run-electron.mjs . --dev",
     "test": "node --test tests/unit/*.test.js",
     "test:e2e": "playwright test",
     "smoke": "node scripts/smoke.mjs",

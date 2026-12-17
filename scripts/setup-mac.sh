@@ -54,7 +54,7 @@ case "$ARCH" in
 esac
 
 # ---------- 1. 装依赖 ----------
-step "安装依赖（这一步会下载 Electron，大约 100～200 MB）"
+step "安装依赖"
 
 # sherpa-onnx 的原生模块是按平台分包的（darwin-arm64 / darwin-x64 …），
 # 在 Windows 上拷过来的 node_modules 里没有对应包，所以要靠它判断是否要重装。
@@ -65,7 +65,11 @@ else
   SHERPA_PKG="sherpa-onnx-darwin-x64"
 fi
 
-if [ -d "node_modules/$SHERPA_PKG" ] && [ -d node_modules/electron/dist ]; then
+# 注意：Electron 45 起取消了 postinstall —— npm install 装完并不会下载 Electron 本体，
+# 而是等到第一次用到时才下（走 @electron/get，认 ELECTRON_MIRROR 环境变量）。
+# 所以这里**不能**用「有没有 node_modules/electron/dist」来判断依赖装没装好，
+# 要看 sherpa 的平台包在不在。
+if [ -d "node_modules/$SHERPA_PKG" ]; then
   ok "依赖已装过（$SHERPA_PKG），跳过"
 else
   if [ -d node_modules ]; then
@@ -76,7 +80,23 @@ else
   ok "依赖装好了"
 fi
 
-# ---------- 2. ffmpeg ----------
+# ---------- 2. Electron 本体 ----------
+step "准备 Electron 本体（约 100～200 MB）"
+
+# Electron 45 起没有 postinstall 了，npm install 不会下载本体。
+# 它改成「第一次 require('electron') 时才下载」——
+# 好处是安装更快，坏处是「装完了以为好了，双击却卡住不动」。
+# 这里主动把它下下来，失败能当场看到，不留到用户点图标那一刻才炸。
+#
+# 判断依据用 path.txt：electron/index.js 下载成功后会把可执行文件路径写进去。
+if [ -f "node_modules/electron/path.txt" ]; then
+  ok "Electron 已就位"
+else
+  node -e "require('electron')" >/dev/null 2>&1 || die "Electron 下载失败，检查网络或镜像设置"
+  ok "Electron 下载好了"
+fi
+
+# ---------- 3. ffmpeg ----------
 step "准备 ffmpeg"
 
 # ffmpeg 下到项目自己的 vendor/ 目录，不依赖 npm 的可选依赖
@@ -93,7 +113,7 @@ else
   ok "ffmpeg 下载好了"
 fi
 
-# ---------- 3. 模型 ----------
+# ---------- 4. 模型 ----------
 step "准备识别模型（约 230 MB，识别语音要用）"
 
 if [ -f "$HOME/.worktools/models/sense-voice/model.onnx" ] && \
@@ -104,7 +124,7 @@ else
   ok "模型下载好了"
 fi
 
-# ---------- 4. 跑起来 / 打包 ----------
+# ---------- 5. 跑起来 / 打包 ----------
 if [ "$RUN_ONLY" = "1" ]; then
   step "启动应用"
   ok "应用会自己弹出来，测完关掉窗口就行"

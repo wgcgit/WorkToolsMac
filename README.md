@@ -153,8 +153,9 @@ npm start         # 启动桌面应用
 > （而且打包时**不会报错**，只有用户点「视频转音频」时才炸）。
 > 模型走 hf-mirror，默认地址可用 `HF_ENDPOINT` 覆盖。
 >
-> 国内镜像（Electron / electron-builder / ffmpeg）已经写在 `.npmrc` 里了，
-> 所有 npm 命令都自动生效，不用手动 export。
+> **国内镜像统一写在 `scripts/mirrors.mjs` 里**，所有脚本都从那儿读，不用手动 export。
+> （故意不写在 `.npmrc` 里 —— npm 11 会对不认识的配置项警告「下一个大版本就不认了」，
+> 到 npm 12 就失效。环境变量没有这个问题。）
 
 **打包后的应用不需要跑这两个脚本**：应用内「音视频文案提取」页面有模型状态面板，
 第一次用点「下载模型」即可，下完就完全离线。
@@ -186,7 +187,8 @@ npm run smoke:packaged  # 启动「打包好的应用」自检（查 asar / 原�
 > ffmpeg 能不能真的执行、当前平台的原生模块在不在。缺了就**直接不打包**并告诉你怎么补，
 > 而不是打出一个「看起来成功、其实少了东西」的包。
 
-国内网络下载 Electron 慢不用管 —— 镜像已经写在 `.npmrc` 里了。
+国内网络下载 Electron 慢不用管 —— 镜像地址统一写在 `scripts/mirrors.mjs` 里，
+`pack:*` 命令会自己把镜像设成环境变量再调 electron-builder。
 
 ### 关于代码签名（为什么用「临时签名」）
 
@@ -229,7 +231,7 @@ npm run smoke:packaged  # 启动「打包好的应用」自检（查 asar / 原�
 npm run make:icons
 ```
 
-> 首次运行需要下载 electron-builder 的 icons 工具集（走 `.npmrc` 里的国内镜像）。
+> 首次运行需要下载 electron-builder 的 icons 工具集（走 `scripts/mirrors.mjs` 里的国内镜像）。
 
 ---
 
@@ -319,6 +321,8 @@ electron/                主进程
     pipeline.js  vad.js  asr.js  merge.js  normalize.js  terms.js  wav.js
 scripts/
   setup-mac.sh            macOS 一键安装+打包脚本（小白入口）
+  mirrors.mjs             国内镜像配置的唯一来源（所有脚本都读它）
+  pack.mjs                打包入口：注入镜像后调 electron-builder
   fetch-ffmpeg.mjs       下载 ffmpeg 到 vendor/
   fetch-models.mjs       下载模型（命令行版）
   make-icons.mjs         从 build/icon.svg 重新生成 .icns / .ico

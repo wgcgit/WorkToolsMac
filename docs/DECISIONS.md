@@ -250,9 +250,52 @@
   直接调 electron-builder 自己的 `runIconsTool`，从 `build/icon.svg` 生成 `.icns` / `.ico`。
 - **为什么**：改图标时需要重新转格式，但 icons 工具集不是项目依赖，
   是 electron-builder 按需下载的。直接调它的 API，下载源和校验和就跟 electron-builder
-  完全一致（自动走 `.npmrc` 里的镜像）。仓库里已经存好了转好的成品，
-  所以**正常打包根本不会触网下载图标工具**。
+  完全一致（镜像走 `scripts/mirrors.mjs` 里的环境变量，见 D-022）。
+  仓库里已经存好了转好的成品，所以**正常打包根本不会触网下载图标工具**。
 - **怎么改**：`scripts/make-icons.mjs`。
+
+## D-022 · 镜像配置从 `.npmrc` 挪到环境变量
+
+- **决定**：把国内镜像（Electron / electron-builder / ffmpeg / huggingface）统一写进
+  新增的 `scripts/mirrors.mjs`，由 `scripts/pack.mjs`、`scripts/make-icons.mjs`、
+  `scripts/setup-mac.sh` 各自读取；`.npmrc` 里只留下 npm 自己认识的配置项。
+  另外在 `package.json` 的 `build` 段加了 `electronDownload.mirror`。
+- **为什么**：原来 `.npmrc` 里写的是 `electron_mirror=...` 这种**npm 自己不认识的配置项**。
+  npm 11 每次都会打印警告：
+  ```
+  npm warn Unknown project config "electron_mirror".
+  This will stop working in the next major version of npm.
+  ```
+  也就是说这套写法在 **npm 12 就会失效** —— 到时候 Electron 下载会默默走回 GitHub，
+  在国内就是「卡住不动」，而且没有任何报错。
+  这属于定时炸弹，趁早拆掉。
+- **为什么不能用别的写法**（都实测过）：
+  - `package.json` 的 `"config"` 段：❌ **不会**传到依赖的 postinstall 里去。
+    我搭了个最小复现工程验证过 —— 依赖的 postinstall 里
+    `npm_package_config_*` 和 `npm_config_*` 全是 `undefined`。
+    而 Electron 恰恰是靠自己的 postinstall 下载本体的，这条路走不通。
+  - `.npmrc`：⚠️ 能传下去（实测依赖 postinstall 里确实能拿到 `npm_config_electron_mirror`），
+    但就是上面说的「npm 12 会作废」。
+  - **环境变量**：✅ `@electron/get` 认 `ELECTRON_MIRROR`，
+    electron-builder 认 `ELECTRON_BUILDER_BINARIES_MIRROR`，
+    两者都直接读 `process.env`，跟 npm 版本无关，永远有效。
+- **怎么改**：`scripts/mirrors.mjs`。想临时切回官方源，设环境变量即可
+  （已设置过的不会被脚本覆盖）。
+
+## D-023 · 给项目建 git 仓库 + `.gitattributes`
+
+- **决定**：`git init`，把项目纳入版本控制；新增 `.gitattributes` 统一换行符。
+- **为什么**：
+  - 同一个文件夹下的其他项目（WorkTools、WorkTools2 等十几个）都有 git，
+    这个项目之前是唯一一个没有的 —— 万一改坏了没法回退。
+  - **`.gitattributes` 是必须的**：这台 Windows 上 git 的 `core.autocrlf=true`，
+    checkout 时会把 LF 转成 CRLF。那样 `scripts/setup-mac.sh` 到了你的 Mac 上
+    就是 CRLF 的 shell 脚本，macOS 会直接报
+    `bad interpreter: /bin/bash^M` —— **脚本一步都跑不起来**。
+    加了 `.gitattributes` 之后，clone 出来的 `.sh` 实测是纯 LF。
+  - 同时把 `.icns` / `.ico` / `.node` / `.dylib` 这些标成 binary，
+    避免 git 对二进制文件做换行符转换把文件弄坏。
+- **怎么改**：`.gitattributes`。
 
 ---
 

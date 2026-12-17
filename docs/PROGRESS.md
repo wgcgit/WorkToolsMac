@@ -54,9 +54,16 @@ ffmpeg-static 是个 optionalDependencies
 
 ### 4. 加了两道原来没有的防线
 
-**`.npmrc`**：把 Electron / electron-builder / ffmpeg 的下载源都指到 npmmirror。
-实测过：清空所有缓存、不 export 任何环境变量，只靠 `.npmrc` 就能成功下载并打包。
-这样你哪怕忘了跑脚本、手动敲 `npm install`，也不会卡在下载上。
+**`scripts/mirrors.mjs`**：把 Electron / electron-builder / ffmpeg / huggingface
+的下载源都指到 npmmirror。
+
+> 这里有个坑，是我拆掉的：原来这些是写在 `.npmrc` 里的，
+> 但 npm 11 每次都会警告
+> `Unknown project config "electron_mirror". This will stop working in the next major version of npm.`
+> ——也就是说到 **npm 12 这套写法就失效**，Electron 下载会默默走回 GitHub，
+> 在国内就变成「卡住不动」而且不报错。
+> 现在改成用**环境变量**（npm 认环境变量，认一辈子）。
+> 实测：清空所有缓存、不 export 任何环境变量，也能成功下载并打包。
 
 **`scripts/smoke-packaged.mjs`**（`npm run smoke:packaged`）：
 原来的 Playwright 测试跑的是**源码目录**，有一类问题它根本测不到 ——
@@ -64,9 +71,21 @@ asar 完整性、原生模块解包、ffmpeg 进没进 Resources、preload 打�
 这个脚本把**打包好的应用真的启动起来**，通过 CDP 连进去逐项检查，
 最后还**真跑一遍两个新工具**。
 
+### 5. 拆掉了一个「定时炸弹」
+
+除了上面那个 `.npmrc` 的镜像问题，我还发现两个同类隐患：
+
+- **`.npmrc` 的镜像键**（上面说了）：npm 12 就废。
+- **`core.autocrlf` 会毁掉 Mac 上的脚本**：这台 Windows 上 git 默认把 LF 转成 CRLF，
+  那么 `scripts/setup-mac.sh` 到了你 Mac 上就是 CRLF 的 shell 脚本，
+  macOS 会直接报 `bad interpreter: /bin/bash^M`，**脚本一步都跑不起来**。
+
+修法：给项目建了 git 仓库 + 加了 `.gitattributes` 统一换行符。
+实测 clone 出来的 `.sh` 是纯 LF。
+
 ---
 
-## 二、我替你做的决定（21 条，全在 `docs/DECISIONS.md`）
+## 二、我替你做的决定（23 条，全在 `docs/DECISIONS.md`）
 
 每一条都写了「决定 / 为什么 / 怎么改」，你要推翻哪条直接改就行。
 完整列表：
@@ -91,9 +110,11 @@ asar 完整性、原生模块解包、ffmpeg 进没进 Resources、preload 打�
 | **D-016** | **ffmpeg 挪到项目自己的 `vendor/`，彻底不依赖 npm 的可选依赖** |
 | **D-017** | **打包前加体检，缺东西直接不打包** |
 | **D-018** | **自己画应用图标，预先转成 `.icns` / `.ico`** |
-| **D-019** | **用 `.npmrc` 配国内镜像，不用每次手动 export** |
+| **D-019** | **国内镜像统一配好，不用每次手动 export**（详见 D-022） |
 | **D-020** | **加「打包产物自检」脚本** |
 | **D-021** | **补「重新生成图标」的脚本** |
+| **D-022** | **镜像配置从 `.npmrc` 挪到环境变量，避开 npm 12 的作废** |
+| **D-023** | **给项目建 git 仓库 + `.gitattributes` 统一换行符** |
 
 还有几条我查证过但**不构成决策**的技术细节（electron-builder 26.18.0 的
 `identity: "-"` 有个 keychain 搜索优先的缺陷、`--timestamp=none` 必须用 `=` 连接、
@@ -200,18 +221,23 @@ xattr -cr "/Applications/办公常用工具.app"
 
 | 文件 | 改了什么 |
 |---|---|
-| `package.json` | 打包配置补齐（签名 / entitlements / 图标 / 镜像相关）、依赖调整、脚本 |
-| `.npmrc` | **新增** —— 国内镜像配置 |
+| `package.json` | 打包配置补齐（签名 / entitlements / 图标）、依赖调整、脚本、`electronDownload.mirror` |
+| `.npmrc` | **新增** —— 只保留 npm 自己认识的配置项（镜像挪走了，见下） |
+| `.gitignore` | 加了 `vendor/` 等 |
+| `.gitattributes` | **新增** —— 统一换行符，保证 `.sh` 到 Mac 上还是 LF |
 | `build/icon.svg` | **新增** —— 图标源文件 |
 | `build/icon.icns` | **新增** —— macOS 图标（成品） |
 | `build/icon.ico` | **新增** —— Windows 图标（成品） |
 | `scripts/preflight.mjs` | **新增** —— 打包前体检 |
 | `scripts/smoke-packaged.mjs` | **新增** —— 打包产物自检 |
 | `scripts/make-icons.mjs` | **新增** —— 重新生成图标 |
-| `scripts/fetch-ffmpeg.mjs` | 改下到 `vendor/` |
-| `scripts/setup-mac.sh` | 跟着改成 `vendor/` |
+| `scripts/mirrors.mjs` | **新增** —— 国内镜像配置的唯一来源 |
+| `scripts/pack.mjs` | **新增** —— 打包入口（注入镜像后再调 electron-builder） |
+| `scripts/fetch-ffmpeg.mjs` | 改下到 `vendor/`，镜像改从 `mirrors.mjs` 读 |
+| `scripts/fetch-models.mjs` | 镜像改从 `mirrors.mjs` 读 |
+| `scripts/setup-mac.sh` | 跟着改成 `vendor/`，镜像改从 `mirrors.mjs` 读 |
 | `electron/lib/ffmpeg.js` | 查找顺序加了 `vendor/` |
 | `tests/e2e/electron.spec.js` | ffmpeg 改从 `vendor/` 取 |
-| `docs/DECISIONS.md` | 决策记录（D-016 ~ D-021） |
+| `docs/DECISIONS.md` | 决策记录（D-001 ~ D-023） |
+| `docs/PROGRESS.md` | **新增** —— 这份汇报 |
 | `README.md` | 同步更新 |
-| `.gitignore` | 加了 `vendor/` 等 |
