@@ -71,9 +71,9 @@ asar 完整性、原生模块解包、ffmpeg 进没进 Resources、preload 打�
 这个脚本把**打包好的应用真的启动起来**，通过 CDP 连进去逐项检查，
 最后还**真跑一遍两个新工具**。
 
-### 5. 拆掉了一个「定时炸弹」
+### 5. 拆掉了两个「定时炸弹」
 
-除了上面那个 `.npmrc` 的镜像问题，我还发现两个同类隐患：
+除了上面那个 `.npmrc` 的镜像问题，我还发现另外两个同类隐患：
 
 - **`.npmrc` 的镜像键**（上面说了）：npm 12 就废。
 - **`core.autocrlf` 会毁掉 Mac 上的脚本**：这台 Windows 上 git 默认把 LF 转成 CRLF，
@@ -83,9 +83,48 @@ asar 完整性、原生模块解包、ffmpeg 进没进 Resources、preload 打�
 修法：给项目建了 git 仓库 + 加了 `.gitattributes` 统一换行符。
 实测 clone 出来的 `.sh` 是纯 LF。
 
+### 6. 又挖出来一个「Electron 45 的坑」
+
+**Electron 45 起取消了 postinstall。** 我实测确认：
+
+```
+npm install electron@45.8.1
+  → 装完 node_modules/electron/ 里没有 dist/，也没有 path.txt
+```
+
+它改成「第一次 `require('electron')` 时才下载」。这意味着：
+
+- 你 `npm install` 完会发现「Electron 呢？」——**这是正常的**
+- 但**国内第一次启动会从 GitHub 拉 100+ MB**，表现就是「双击图标半天没反应」，
+  你根本不知道它其实在下载
+- 而且 `setup-mac.sh` 原来判断「依赖装没装好」的条件
+  （`[ -d node_modules/electron/dist ]`）**从此永远不成立**，
+  会导致每次都重装一遍依赖
+
+三处都修了：
+- 新增 `scripts/run-electron.mjs`：`npm start` / `npm run dev` 先把镜像设好再启动
+- `setup-mac.sh` 增加「准备 Electron 本体」这一步，**主动下载、失败当场报**，
+  不留到双击图标那一刻才炸
+- `setup-mac.sh` 判断依赖改看 sherpa 的平台包（这个才是真正区分平台的标志）
+
+### 7. 做了「从零复现」的验收
+
+不只是在我改过的目录里跑测试，而是**把 git 里的代码导到一个空目录**，
+模拟你 Mac 上「拿到一份全新代码」的场景，跑完整条链路：
+
+```
+git archive HEAD → 空目录
+  → npm install              ✓ 290 个包，无任何警告
+  → 下载 Electron 本体        ✓ 走镜像成功
+  → npm run fetch:ffmpeg     ✓ 从 npmmirror 下载成功
+  → npm run preflight        ✓ 四项全过
+  → npm run pack:dir         ✓ 打包成功
+  → npm run smoke:packaged   ✓ 全过（含真跑转码和识别）
+```
+
 ---
 
-## 二、我替你做的决定（23 条，全在 `docs/DECISIONS.md`）
+## 二、我替你做的决定（24 条，全在 `docs/DECISIONS.md`）
 
 每一条都写了「决定 / 为什么 / 怎么改」，你要推翻哪条直接改就行。
 完整列表：
@@ -115,6 +154,7 @@ asar 完整性、原生模块解包、ffmpeg 进没进 Resources、preload 打�
 | **D-021** | **补「重新生成图标」的脚本** |
 | **D-022** | **镜像配置从 `.npmrc` 挪到环境变量，避开 npm 12 的作废** |
 | **D-023** | **给项目建 git 仓库 + `.gitattributes` 统一换行符** |
+| **D-024** | **Electron 45 懒加载要单独处理（启动镜像 + 主动下载 + 改依赖判断）** |
 
 还有几条我查证过但**不构成决策**的技术细节（electron-builder 26.18.0 的
 `identity: "-"` 有个 keychain 搜索优先的缺陷、`--timestamp=none` 必须用 `=` 连接、
@@ -152,7 +192,7 @@ osx-sign 没有 asar 排除等），也记在同一个文件里备查。
 ffmpeg 从 `Resources/bin` 找到了、sherpa 原生模块从 `app.asar.unpacked` 加载成功了、
 模型读到了、两个流水线都跑出正确结果。
 
-代码规模：渲染层 3345 行 / 主进程 1848 行 / 脚本 919 行 / 测试 559 行。
+代码规模：渲染层 3287 行 / 主进程 1848 行 / 脚本 1126 行 / 测试 559 行。
 
 ---
 
@@ -171,6 +211,11 @@ electron-builder **不支持在 Windows 上交叉打包 macOS**（会直接报
 **不要拷 `node_modules` 文件夹**（那是 Windows 装的原生模块，Mac 上用不了）。
 `vendor/` 和 `release/` 也不用拷（会自动重新下载/生成）。
 
+> 项目现在有 git 了。**最省事的办法是 `git clone`**：
+> 把仓库地址给我，我把它推到你的 GitHub 上，你在 Mac 上 `git clone` 就行 ——
+> 这样换行符、目录结构都不会出问题（我加 `.gitattributes` 就是为了这个）。
+> 暂时不想搞 git 的话，直接把文件夹拷过去也行，但**别拷 `node_modules`**。
+
 ### 第二步：打开终端，进到项目目录
 
 ```bash
@@ -185,7 +230,7 @@ cd 你的项目文件夹
 bash scripts/setup-mac.sh
 ```
 
-它会依次：检查环境 → 装依赖 → 下 ffmpeg → 下模型（230 MB）→ 打包 dmg + zip。
+它会依次：检查环境 → 装依赖 → **下 Electron 本体** → 下 ffmpeg → 下模型（230 MB）→ 打包 dmg + zip。
 国内网络已经配好镜像了，不会卡。
 
 想先看看效果不打包，就跑：
@@ -233,11 +278,12 @@ xattr -cr "/Applications/办公常用工具.app"
 | `scripts/make-icons.mjs` | **新增** —— 重新生成图标 |
 | `scripts/mirrors.mjs` | **新增** —— 国内镜像配置的唯一来源 |
 | `scripts/pack.mjs` | **新增** —— 打包入口（注入镜像后再调 electron-builder） |
+| `scripts/run-electron.mjs` | **新增** —— 启动入口（注入镜像后再拉起 Electron） |
 | `scripts/fetch-ffmpeg.mjs` | 改下到 `vendor/`，镜像改从 `mirrors.mjs` 读 |
 | `scripts/fetch-models.mjs` | 镜像改从 `mirrors.mjs` 读 |
-| `scripts/setup-mac.sh` | 跟着改成 `vendor/`，镜像改从 `mirrors.mjs` 读 |
+| `scripts/setup-mac.sh` | 跟着改成 `vendor/`；镜像改从 `mirrors.mjs` 读；新增「准备 Electron 本体」步骤；修好依赖判断 |
 | `electron/lib/ffmpeg.js` | 查找顺序加了 `vendor/` |
 | `tests/e2e/electron.spec.js` | ffmpeg 改从 `vendor/` 取 |
-| `docs/DECISIONS.md` | 决策记录（D-001 ~ D-023） |
+| `docs/DECISIONS.md` | 决策记录（D-001 ~ D-024） |
 | `docs/PROGRESS.md` | **新增** —— 这份汇报 |
 | `README.md` | 同步更新 |

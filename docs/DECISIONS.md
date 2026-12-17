@@ -297,6 +297,30 @@
     避免 git 对二进制文件做换行符转换把文件弄坏。
 - **怎么改**：`.gitattributes`。
 
+## D-024 · Electron 45 的懒加载要单独处理
+
+- **决定**：新增 `scripts/run-electron.mjs`（`npm start` / `npm run dev` 改走它）；
+  `scripts/setup-mac.sh` 增加「准备 Electron 本体」这一步；
+  `setup-mac.sh` 判断依赖装没装好，改看 sherpa 平台包。
+- **为什么**：**Electron 45 起取消了 postinstall**。实测：
+  ```
+  npm install electron@45.8.1  →  装完 node_modules/electron/ 里没有 dist/，也没有 path.txt
+  ```
+  它改成「第一次 `require('electron')` 时才下载」（`electron/index.js` 里的
+  `getElectronPath()` → `downloadElectron()` → `install.js` → `@electron/get`）。
+- **这会带来两个坑**：
+  1. **国内第一次启动会从 GitHub 拉 100+ MB**，
+     表现是「双击图标半天没反应」—— 用户根本不知道是在下载。
+     `run-electron.mjs` 先把 `ELECTRON_MIRROR` 设好再启动，就走镜像了。
+  2. **`setup-mac.sh` 原来的判断条件失效**：
+     它靠 `[ -d node_modules/electron/dist ]` 判断「依赖装没装好」，
+     而这个目录现在压根不存在 → 每次都判定成「没装好」→ 白白重装一遍。
+     改看 sherpa 的平台包（`sherpa-onnx-darwin-arm64` / `-x64`），
+     这个才是真正区分平台的标志。
+- **electron-builder 打包不受影响**：它自己下载 Electron（走 `build.electronDownload.mirror`），
+  不依赖 `node_modules/electron/dist`。
+- **怎么改**：`scripts/run-electron.mjs` + `scripts/setup-mac.sh`。
+
 ---
 
 ## 补充说明：几个我查证过、但不构成决策的技术细节

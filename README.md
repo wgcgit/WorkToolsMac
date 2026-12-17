@@ -70,10 +70,11 @@ bash scripts/setup-mac.sh
 | 步骤 | 干什么 | 大概要多久 |
 |---|---|---|
 | 1 | 检查 Node.js 版本、芯片类型 | 几秒 |
-| 2 | 装依赖（下载 Electron，本体约 100～200 MB） | 2～10 分钟 |
-| 3 | 下载 ffmpeg（视频转音频要用） | 1～3 分钟 |
-| 4 | 下载识别模型（约 230 MB，语音识别要用） | 3～10 分钟 |
-| 5 | 打包成 `.dmg` 和 `.zip` | 1～3 分钟 |
+| 2 | 装依赖（npm install） | 1～3 分钟 |
+| 3 | 下载 Electron 本体（约 100～200 MB） | 2～10 分钟 |
+| 4 | 下载 ffmpeg（视频转音频要用） | 1～3 分钟 |
+| 5 | 下载识别模型（约 230 MB，语音识别要用） | 3～10 分钟 |
+| 6 | 打包成 `.dmg` 和 `.zip` | 1～3 分钟 |
 
 > 脚本里已经写好了国内镜像（Electron 走 npmmirror、模型走 hf-mirror），
 > 不用你自己配置。要是想先看看效果不打包，就跑：
@@ -300,6 +301,12 @@ for (let i = 0; i < samples.length; i += WINDOW) {
 `electron/config.js` 里先判 `process.versions.electron`，只在真跑在 Electron 里时
 才去拿 `app.getPath('userData')`。
 
+> 顺带一提：**Electron 45 起没有 postinstall 了** —— `npm install` 装完并不会下载
+> Electron 本体，而是等第一次 `require('electron')` 时才下。
+> 所以 `npm install` 完看不到 `node_modules/electron/dist/` 是**正常的**。
+> `scripts/setup-mac.sh` 会主动替你下好（失败当场报，不会拖到双击图标那一刻才炸）；
+> `npm start` 走 `scripts/run-electron.mjs`，也先把镜像设好再启动。
+
 ---
 
 ## 六、目录结构
@@ -323,6 +330,7 @@ scripts/
   setup-mac.sh            macOS 一键安装+打包脚本（小白入口）
   mirrors.mjs             国内镜像配置的唯一来源（所有脚本都读它）
   pack.mjs                打包入口：注入镜像后调 electron-builder
+  run-electron.mjs        启动入口：注入镜像后拉起 Electron
   fetch-ffmpeg.mjs       下载 ffmpeg 到 vendor/
   fetch-models.mjs       下载模型（命令行版）
   make-icons.mjs         从 build/icon.svg 重新生成 .icns / .ico
