@@ -8,6 +8,9 @@
 界面沿用 WorkTools2 的静态 HTML + 原生 JS 写法，后端能力从 WorkTools 的 Express 服务换成了
 Electron 主进程，渲染层通过 `window.wt`（contextBridge IPC）调用。
 
+> 📖 **完全没装过 Mac 应用？看这份**：[`docs/HOWTO-MAC.md`](docs/HOWTO-MAC.md) ——
+> 每一步都有「你要做什么」和「做完了长什么样」，照着做就行。
+
 ---
 
 ## 一、在你的 MacBook Pro 上装这个应用（小白版）
@@ -43,11 +46,23 @@ node -v
 
 三种方式，挑一个顺手的：
 
+- **GitHub（推荐，最省事）**：仓库已经建好并推上去了，一条命令搞定：
+
+  ```bash
+  git clone https://github.com/wgcgit/WorkToolsMac.git
+  cd WorkToolsMac
+  ```
+
+  > ⚠️ 如果 clone 卡住不动（国内网络常见），改用国内加速地址：
+  > ```bash
+  > git clone https://gh-proxy.com/https://github.com/wgcgit/WorkToolsMac.git
+  > cd WorkToolsMac
+  > ```
+
 - **U 盘 / 移动硬盘**：直接把整个项目文件夹拷过去
 - **网盘**（百度网盘、阿里云盘等）：压缩成 zip 传过去再解压
-- **Git**：如果你有 GitHub 仓库，`git clone <仓库地址>` 然后 `cd` 进去
 
-> ⚠️ 拷贝时**不要**拷贝 `node_modules` 文件夹 —— 那是 Windows 上装的原生模块，
+> ⚠️ 拷贝或 clone 时**不要**拷贝 `node_modules` 文件夹 —— 那是 Windows 上装的原生模块，
 > 在 Mac 上不能用。留着它，Mac 上会装错版本。
 
 **第 3 步：打开终端，进到项目目录**

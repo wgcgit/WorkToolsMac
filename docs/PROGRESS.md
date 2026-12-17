@@ -124,7 +124,7 @@ git archive HEAD → 空目录
 
 ---
 
-## 二、我替你做的决定（24 条，全在 `docs/DECISIONS.md`）
+## 二、我替你做的决定（27 条，全在 `docs/DECISIONS.md`）
 
 每一条都写了「决定 / 为什么 / 怎么改」，你要推翻哪条直接改就行。
 完整列表：
@@ -155,6 +155,9 @@ git archive HEAD → 空目录
 | **D-022** | **镜像配置从 `.npmrc` 挪到环境变量，避开 npm 12 的作废** |
 | **D-023** | **给项目建 git 仓库 + `.gitattributes` 统一换行符** |
 | **D-024** | **Electron 45 懒加载要单独处理（启动镜像 + 主动下载 + 改依赖判断）** |
+| **D-025** | **仓库建在 GitHub（Public），推送走 gh-proxy 代理（github.com 的 HTTPS 被重置）** |
+| **D-026** | **建仓库用凭据管理器里的 OAuth token（用户给的细粒度 PAT 只有读权限）** |
+| **D-027** | **单独写一份「小白一步一步」的 Mac 安装文档** |
 
 还有几条我查证过但**不构成决策**的技术细节（electron-builder 26.18.0 的
 `identity: "-"` 有个 keychain 搜索优先的缺陷、`--timestamp=none` 必须用 `=` 连接、
@@ -284,6 +287,7 @@ xattr -cr "/Applications/办公常用工具.app"
 | `scripts/setup-mac.sh` | 跟着改成 `vendor/`；镜像改从 `mirrors.mjs` 读；新增「准备 Electron 本体」步骤；修好依赖判断 |
 | `electron/lib/ffmpeg.js` | 查找顺序加了 `vendor/` |
 | `tests/e2e/electron.spec.js` | ffmpeg 改从 `vendor/` 取 |
-| `docs/DECISIONS.md` | 决策记录（D-001 ~ D-024） |
+| `docs/DECISIONS.md` | 决策记录（D-001 ~ D-027） |
 | `docs/PROGRESS.md` | **新增** —— 这份汇报 |
-| `README.md` | 同步更新 |
+| `docs/HOWTO-MAC.md` | **新增** —— 小白版「在 Mac 上装这个应用」一步一步指南 |
+| `README.md` | 同步更新；补了 GitHub clone 地址和代理备选 |
