@@ -5,9 +5,27 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { runTranscribe } from '../../electron/lib/transcribe/pipeline.js'
+import { ffmpegPath } from '../../electron/lib/ffmpeg.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const FIXTURE = path.join(ROOT, 'tests', 'fixtures', 'speech-zh.wav')
+
+// 下面这些用例要走真的 ffmpeg 去解 wav。
+// ffmpeg 是二进制，不进 git（.gitignore 里 vendor/），所以刚 clone 下来时还没有 ——
+// 这时候跳过并说清楚原因，而不是让 5 个用例集体报「spawn ffmpeg ENOENT」，
+// 看不出到底是缺东西还是代码坏了。
+let FFMPEG_OK = false
+let FFMPEG_WHY = ''
+try {
+  const bin = ffmpegPath()
+  FFMPEG_OK = Boolean(bin) && fs.existsSync(bin)
+  if (!FFMPEG_OK) FFMPEG_WHY = '找不到 ffmpeg'
+} catch (err) {
+  FFMPEG_OK = false
+  FFMPEG_WHY = err.message
+}
+
+const SKIP = FFMPEG_OK ? false : `需要 ffmpeg（${FFMPEG_WHY}）。先跑：npm run fetch:ffmpeg`
 
 /** 假的识别引擎：直接把预定文本吐出来 */
 function fakeEngine(texts) {
@@ -27,7 +45,7 @@ async function oneSegment(samples) {
   return [{ startMs: 0, endMs: 0, samples }]
 }
 
-test('流水线：识别 → 合并 → 写出 txt', async () => {
+test('流水线：识别 → 合并 → 写出 txt', { skip: SKIP }, async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pipe-'))
   const result = await runTranscribe({
     src: FIXTURE,
@@ -44,7 +62,7 @@ test('流水线：识别 → 合并 → 写出 txt', async () => {
   assert.match(result.text, /项目进度/)
 })
 
-test('流水线：数字规范化默认开启', async () => {
+test('流水线：数字规范化默认开启', { skip: SKIP }, async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pipe-'))
   const result = await runTranscribe({
     src: FIXTURE,
@@ -56,7 +74,7 @@ test('流水线：数字规范化默认开启', async () => {
   assert.match(result.text, /120/)
 })
 
-test('流水线：术语表里疑似写错的词会被标出来', async () => {
+test('流水线：术语表里疑似写错的词会被标出来', { skip: SKIP }, async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pipe-'))
   const result = await runTranscribe({
     src: FIXTURE,
@@ -70,7 +88,7 @@ test('流水线：术语表里疑似写错的词会被标出来', async () => {
   assert.equal(result.issues[0].suggestion, '张伟')
 })
 
-test('流水线：没有语音时返回 noSpeech 且不写文件', async () => {
+test('流水线：没有语音时返回 noSpeech 且不写文件', { skip: SKIP }, async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pipe-'))
   const result = await runTranscribe({
     src: FIXTURE,
@@ -84,7 +102,7 @@ test('流水线：没有语音时返回 noSpeech 且不写文件', async () => {
   assert.equal(fs.readdirSync(outDir).length, 0)
 })
 
-test('流水线：识别失败的段会被记下来', async () => {
+test('流水线：识别失败的段会被记下来', { skip: SKIP }, async () => {
   const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pipe-'))
   const result = await runTranscribe({
     src: FIXTURE,
