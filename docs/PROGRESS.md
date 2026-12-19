@@ -1,4 +1,124 @@
-# 进度汇报 · 2026-12-18
+# 进度汇报 · 2026-12-19（新增：视频压缩）
+
+> 这一版记的是**新增的「视频压缩」功能**（从 Windows 版 WorkTools 移植过来）。
+> 上一版的打包/签名/图标等内容仍然有效，见本文末尾的「上一版汇报」。
+
+---
+
+## 〇、这次新增了什么
+
+**视频压缩** —— 从 Windows 版 WorkTools（Vite 网页版）移植到桌面版。
+
+首页现在有 **6 个**工具入口：PDF 加水印 / PDF 转图片 / PDF 压缩 /
+**视频压缩** / 视频转音频 / 音视频文案提取。
+
+### 移植不是复制文件
+
+Windows 版是 React + Express，桌面版是静态 HTML + 原生 JS + Electron IPC，
+两边架构完全不同。所以这次是**按桌面版的写法重做了一遍**，只保留「规格」：
+
+| Windows 版（来源） | 桌面版（落地） |
+|---|---|
+| `shared/compress.js` | `shared/compress.js`（**同一份**，主进程与渲染层共用） |
+| `server/lib/ffmpeg.js` 的 `parseStreams` / `buildCompressArgs` / `compressVideo` | `electron/lib/ffmpeg.js` 里同名函数 |
+| `POST /jobs/compress` | IPC 通道 `jobs:compress` |
+| `src/apps/VideoCompress/*.jsx` | `app/js/compress.js`（原生 JS 页面） |
+| `VideoCompress.module.css` | `app/css/media.css` 里的 `.compress-*` |
+| Vitest 用例 | `tests/unit/compress.test.js`（`node:test` 风格） |
+| — | `tests/e2e/electron.spec.js` 新增 5 条真跑压缩的用例 |
+
+**Windows 版有、桌面版故意没做的**：上传/下载目录、拖拽上传后「找回原文件所在目录」。
+桌面版用户的文件本来就在本机，路径是现成的，不需要这套「找回」逻辑。
+
+### 三个值得说的实现细节
+
+1. **换算规则只有一份**（D-028）。界面上显示的「压缩后多大、多少码率」，
+   和 ffmpeg 真正编码用的参数，**必须来自同一套规则** ——
+   两边各写一份，改了一边忘了另一边，界面就在骗人。
+   `shared/compress.js` 是纯函数，主进程 `import` 它，
+   渲染层用 `<script type="module">` 也 `import` 它。
+
+   > 顺带实测掉两个坑：ESM 在 `file://` 下能用（**打包进 asar 之后也能用**），
+   > 主进程 import asar 里的文件也能用；
+   > 但 `shared/` 必须显式加进 `package.json` 的 `build.files`，
+   > 不加的话打包后这个目录直接消失，主进程启动即崩。
+
+2. **单位换算**（README「五、几个踩过的坑」第 4 条）：界面用 **KB/s**，
+   ffmpeg 的 `-b:v Nk` 是 **kbps**，差 **8.192 倍**。这个常数只写一处。
+
+3. **偶数宽高是硬要求**：libx264 遇奇数宽高直接失败，
+   所以生效宽高一律取偶（`targetWidth` / `targetHeight`）。
+
+### 界面长什么样
+
+参数页有一张「原视频 vs 压缩后」的对比表（大小 / 分辨率 / 比特率），
+两个滑杆：
+
+- **分辨率**：0 ~ 源宽，生效宽度夹在 `[160, 源宽]`
+- **比特率**：默认**跟着分辨率按像素比例联动**（降分辨率 → 码率降 → 体积降）；
+  用户一旦手动拖过，就以用户值为准，并冒出「恢复自动」按钮
+
+结果页给一张预览图（从**最终产物**抽的第一帧）、一张参数表、一张对比表，
+以及「在访达中显示 / 再压一个 / 换一个文件」。
+
+### 产物落在哪
+
+默认落在**源视频旁边**，文件名 `<原名>_压缩.mp4`，同名**绝不覆盖**（自动加序号）。
+输出目录是单独记的设置（`compressOutputDir`），跟另外两个工具的 `outputDir` 分开。
+
+### 现在的状态：全绿
+
+```
+单元测试        62 / 62 通过（新增 26 条，全在 tests/unit/compress.test.js）
+端到端测试      21 / 21 通过（新增 5 条，真跑 ffmpeg 压缩）
+打包产物自检    全通过（新增第 6 步：验 asar 里的共享规则 + 真压一段视频）
+```
+
+打包产物自检的实测输出（**在打包好的应用里跑的**）：
+
+```
+✓ 首页工具入口：PDF 加水印 / PDF 转图片 PDF / PDF 压缩 / 视频压缩 / 视频转音频 / 音视频文案提取
+✓ 打包后共享换算规则正常（主进程与渲染层共用同一份）
+✓ 「视频压缩」产出 mp4：125971 字节，320×180，预览图=true
+```
+
+### 这次新增的决策
+
+D-028 ~ D-032，全在 `docs/DECISIONS.md`：
+
+| 编号 | 决定 |
+|---|---|
+| **D-028** | **换算规则只写一份，主进程与渲染层共用 `shared/compress.js`** |
+| **D-029** | **视频压缩单开一个输出目录设置（`compressOutputDir`）** |
+| **D-030** | **产物默认落在源视频旁边，名字加「_压缩」后缀，同名不覆盖** |
+| **D-031** | **预览图以 base64 data URL 回给渲染层**（临时目录会删，路径会死） |
+| **D-032** | **两个滑杆，码率默认跟着分辨率走，拖过就给「恢复自动」** |
+
+### 这次改动涉及的文件
+
+| 文件 | 改了什么 |
+|---|---|
+| `shared/compress.js` | **新增** —— 换算规则（纯函数，两端共用） |
+| `electron/lib/ffmpeg.js` | 加 `parseStreams` / `buildCompressArgs` / `compressVideo` / `extractThumb`；`probe` 补压缩用到的字段 |
+| `electron/lib/paths.js` | 加 `compressOutputPath` |
+| `electron/ipc.js` | 加 `jobs:compress`；加视频扩展名白名单；选文件对话框支持只列视频；设置项加 `compressOutputDir` |
+| `electron/config.js` | 默认设置加 `compressOutputDir` |
+| `electron/preload.cjs` | 加 `startCompress` |
+| `app/index.html` | 首页加「视频压缩」卡；加 `<script type="module">` 加载共享规则 |
+| `app/js/compress.js` | **新增** —— 视频压缩的页面逻辑 |
+| `app/js/media.js` | 分发到视频压缩页；任务订阅多认一种任务；文件大小显示支持 GB |
+| `app/css/media.css` | 加 `.compress-*` 样式 |
+| `package.json` | `build.files` 加 `shared/**/*` |
+| `tests/unit/compress.test.js` | **新增** —— 26 条单测 |
+| `tests/e2e/electron.spec.js` | 首页 5 → 6 个入口；新增 5 条压缩用例 |
+| `scripts/smoke-packaged.mjs` | 首页工具入口断言加「视频压缩」；新增第 6 步验 asar 里的共享规则 + 真压视频 |
+| `docs/DECISIONS.md` | 补 D-028 ~ D-032 |
+| `README.md` | 工具列表、目录结构、坑位补齐 |
+
+---
+---
+
+# 上一版汇报 · 2026-12-18
 
 > 这是你早上醒来要看的那份汇报。
 > 昨晚你让我「按流程完成整个项目的开发，中间的抉择按推荐路径走，并记下每一步需要拍板的选择」。
@@ -126,6 +246,9 @@ git archive HEAD → 空目录
 
 ## 二、我替你做的决定（27 条，全在 `docs/DECISIONS.md`）
 
+> 这一节记的是**上一版**（打包/签名/图标）的 27 条决定。
+> 视频压缩又加了 5 条（D-028 ~ D-032），见本文开头的新一节。
+
 每一条都写了「决定 / 为什么 / 怎么改」，你要推翻哪条直接改就行。
 完整列表：
 
@@ -171,6 +294,8 @@ osx-sign 没有 asar 排除等），也记在同一个文件里备查。
 ---
 
 ## 三、现在的状态：全绿
+
+> 这是**上一版**打包工作做完时的状态。视频压缩做完之后的最新状态见本文开头。
 
 ```
 单元测试        31 / 31 通过

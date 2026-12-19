@@ -38,6 +38,7 @@ export const SETTINGS_FILE = path.join(APP_DIR, 'settings.json')
 
 const DEFAULTS = {
   outputDir: '',          // 空 = 与源文件同目录
+  compressOutputDir: '',  // 视频压缩的输出目录，空 = 与源视频同目录（与 outputDir 分开，免得互相干扰）
   quality: 'standard',    // standard | high
   normalizeNumbers: true, // 数字规范化默认开启
   terms: [],              // 术语表：[{ correct: '张伟', aliases: [] }]

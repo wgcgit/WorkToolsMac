@@ -214,8 +214,12 @@ try {
     Array.from(document.querySelectorAll('.tool-card h3')).map((h) => h.textContent.trim())
   )
   ok(`首页工具入口：${cards.join(' / ')}`)
-  if (!cards.includes('视频转音频') || !cards.includes('音视频文案提取')) {
-    bad('首页缺少这两个工具入口')
+  if (
+    !cards.includes('视频压缩') ||
+    !cards.includes('视频转音频') ||
+    !cards.includes('音视频文案提取')
+  ) {
+    bad('首页缺少这三个工具入口')
   }
 
   /* ---------- 5. 真跑一遍两个新工具的完整流水线 ---------- */
@@ -313,6 +317,98 @@ try {
     }
 
     fs.rmSync(workDir, { recursive: true, force: true })
+  }
+
+  /* ---------- 6. 视频压缩：共享规则在 asar 里能不能正常加载 ---------- */
+  // 这一步专门验「共享换算规则」（shared/compress.js）在打包之后还能不能用：
+  // 主进程要 import 它，渲染层要用 ES 模块 import 它，两边都走 asar 里的文件。
+  const ffmpegBin = path.join(ROOT, 'release', 'win-unpacked', 'resources', 'bin', 'ffmpeg.exe')
+  const ffmpegBinMac = path.join(ROOT, 'release', 'mac', '办公常用工具.app', 'Contents', 'Resources', 'bin', 'ffmpeg')
+  const bin = fs.existsSync(ffmpegBin) ? ffmpegBin : ffmpegBinMac
+  if (!fs.existsSync(bin)) {
+    bad(`找不到打包出来的 ffmpeg：${ffmpegBin}`)
+  } else {
+    const videoDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-pkgvideo-'))
+    const video = path.join(videoDir, 'clip.mp4')
+    try {
+      execFileSync(bin, [
+        '-hide_banner', '-y',
+        '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=3',
+        '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+        '-t', '3',
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-b:v', '2000k',
+        '-c:a', 'aac', '-b:a', '128k',
+        '-shortest', video
+      ])
+    } catch (e) {
+      bad(`造测试视频失败：${e.message}`)
+    }
+
+    if (fs.existsSync(video)) {
+      const compress = await page.evaluate(async (srcPath) => {
+        const out = {}
+        // 渲染层的共享规则：ES 模块 import 走的是 asar 里的 shared/compress.js
+        out.rulesLoaded = Boolean(window.CompressRules)
+        out.planOk = false
+        try {
+          const plan = window.CompressRules.deriveCompressPlan(
+            { videoWidth: 640, videoHeight: 360, displayWidth: 640, displayHeight: 360,
+              videoBitrateKbps: 2000, audioBitrateKbps: 128, hasAudio: true, duration: 3 },
+            320, 0, false
+          )
+          out.planOk = plan.outW === 320 && plan.outH === 180
+        } catch (e) {
+          out.planErr = e.message
+        }
+
+        const waitJob = (id) =>
+          new Promise((resolve, reject) => {
+            const off = window.wt.onJob((j) => {
+              if (j.id !== id) return
+              if (j.status === 'done') { off(); resolve(j) }
+              else if (j.status === 'error') { off(); reject(new Error(j.error || '任务失败')) }
+            })
+            setTimeout(() => { off(); reject(new Error('任务超时')) }, 180000)
+          })
+
+        try {
+          const job = await window.wt.startCompress({ path: srcPath, width: 320, bitrateKBps: 400 })
+          const done = await waitJob(job.id)
+          out.compress = {
+            status: done.status,
+            path: done.result?.outputPath,
+            size: done.result?.size,
+            width: done.result?.width,
+            height: done.result?.height,
+            hasThumb: Boolean(done.result?.thumbDataUrl)
+          }
+        } catch (e) {
+          out.compressErr = e.message
+        }
+        return out
+      }, video)
+
+      if (!compress.rulesLoaded) bad('打包后渲染层没加载到共享换算规则（window.CompressRules）')
+      else if (!compress.planOk) bad(`打包后共享换算规则算错了：${compress.planErr || '分辨率不对'}`)
+      else ok('打包后共享换算规则正常（主进程与渲染层共用同一份）')
+
+      if (compress.compressErr) {
+        bad(`打包后的「视频压缩」跑失败：${compress.compressErr}`)
+      } else if (compress.compress?.status !== 'done') {
+        bad(`打包后的「视频压缩」状态异常：${compress.compress?.status}`)
+      } else {
+        const exists = compress.compress.path && fs.existsSync(compress.compress.path)
+        if (!exists) {
+          bad(`「视频压缩」说完成了但文件不存在：${compress.compress.path}`)
+        } else if (compress.compress.width !== 320) {
+          bad(`「视频压缩」产物的分辨率不对：${compress.compress.width}×${compress.compress.height}`)
+        } else {
+          ok(`「视频压缩」产出 mp4：${compress.compress.size} 字节，${compress.compress.width}×${compress.compress.height}，预览图=${compress.compress.hasThumb}`)
+        }
+      }
+
+      fs.rmSync(videoDir, { recursive: true, force: true })
+    }
   }
 
   await browser.close()

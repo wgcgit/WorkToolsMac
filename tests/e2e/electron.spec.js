@@ -13,6 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 let workDir = ''
 let SPEECH_FIXTURE = ''
 let SPEECH_NAME_FIXTURE = ''
+let VIDEO_FIXTURE = ''
 
 let app = null
 let page = null
@@ -37,6 +38,20 @@ test.beforeAll(async () => {
   }
   execFileSync(ffmpeg, [
     '-hide_banner', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=16000:cl=mono', '-t', '1', fixture
+  ])
+
+  // 造一个 3 秒的测试视频（画面 + 静音音轨），给视频压缩用。
+  // 画面上叠了噪声：纯色画面的码率太低，会低于码率下限，联动就看不出效果了。
+  VIDEO_FIXTURE = path.join(workDir, 'sample-clip.mp4')
+  execFileSync(ffmpeg, [
+    '-hide_banner', '-y',
+    '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=3',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+    '-t', '3',
+    '-vf', 'noise=alls=50:allf=t+u:all_seed=42',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-b:v', '2000k',
+    '-c:a', 'aac', '-b:a', '128k',
+    '-shortest', VIDEO_FIXTURE
   ])
 
   app = await electron.launch({ args: [ROOT] })
@@ -80,8 +95,9 @@ test.beforeEach(async () => {
   await gotoHome()
 })
 
-test('首页有 5 个工具入口', async () => {
-  await expect(page.locator('.tool-card')).toHaveCount(5)
+test('首页有 6 个工具入口', async () => {
+  await expect(page.locator('.tool-card')).toHaveCount(6)
+  await expect(page.locator('.tool-card[data-tool="video-compress"]')).toContainText('视频压缩')
   await expect(page.locator('.tool-card[data-tool="video-to-audio"]')).toContainText('视频转音频')
   await expect(page.locator('.tool-card[data-tool="audio-to-text"]')).toContainText('音视频文案提取')
 })
@@ -102,6 +118,107 @@ test('点击「音视频文案提取」进入对应页面', async () => {
   await page.locator('.tool-card[data-tool="audio-to-text"]').click()
   await expect(page.locator('.media-page[data-page="audio-to-text"]')).toBeVisible()
   await expect(page.locator('.drop-zone')).toBeVisible()
+})
+
+test('点击「视频压缩」进入对应页面', async () => {
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await expect(page.locator('.media-page[data-page="video-compress"]')).toBeVisible()
+  await expect(page.locator('.drop-zone')).toBeVisible()
+})
+
+test('选完视频后能看到原视频与压缩后的对比表', async () => {
+  await stubPicker(VIDEO_FIXTURE)
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await page.locator('.drop-zone').click()
+  await expect(page.locator('.media-file-name')).toContainText('sample-clip.mp4')
+  // 对比表：原视频 640×360，压缩后默认保持原分辨率
+  await expect(page.locator('.compress-compare-row').first()).toContainText('大小')
+  await expect(page.locator('[data-cmp="res"]')).toContainText('640×360')
+  await restorePicker()
+})
+
+test('拖分辨率滑杆，码率会跟着联动', async () => {
+  await stubPicker(VIDEO_FIXTURE)
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await page.locator('.drop-zone').click()
+  await expect(page.locator('[data-cmp="res"]')).toContainText('640×360')
+
+  // 把分辨率拉到一半
+  await page.locator('[data-slider="width"]').fill('320')
+  await expect(page.locator('[data-cmp="res"]')).toContainText('320×180')
+
+  // 码率没手动拖过时应该跟着降下来
+  const before = await page.locator('[data-cmp="br"]').innerText()
+  await page.locator('[data-slider="width"]').fill('160')
+  const after = await page.locator('[data-cmp="br"]').innerText()
+  const num = (s) => Number(String(s).replace(/[^\d]/g, ''))
+  expect(num(after)).toBeLessThan(num(before))
+  await restorePicker()
+})
+
+test('手动拖过码率后以用户值为准，并出现「恢复自动」', async () => {
+  await stubPicker(VIDEO_FIXTURE)
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await page.locator('.drop-zone').click()
+  await expect(page.locator('[data-cmp="br"]')).toBeVisible()
+
+  await page.locator('[data-slider="bitrate"]').fill('200')
+  await expect(page.locator('[data-cmp="br"]')).toContainText('200 KB/s')
+  await expect(page.locator('[data-bitrate-auto]')).toBeVisible()
+
+  // 点「恢复自动」，码率回到跟着分辨率走的值
+  await page.locator('[data-bitrate-auto]').click()
+  await expect(page.locator('[data-cmp="br"]')).not.toContainText('200 KB/s')
+  await restorePicker()
+})
+
+test('视频压缩能真的跑完并产出 mp4', async () => {
+  const outDir = fs.mkdtempSync(path.join(workDir, 'out-'))
+  await page.evaluate((dir) => window.wt.saveSettings({ compressOutputDir: dir }), outDir)
+  await stubPicker(VIDEO_FIXTURE)
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await page.locator('.drop-zone').click()
+  await page.locator('button[data-start]').click()
+
+  await expect(page.locator('.media-result')).toBeVisible({ timeout: 60_000 })
+  const files = fs.readdirSync(outDir)
+  const out = files.find((f) => f.endsWith('_压缩.mp4'))
+  expect(out).toBeTruthy()
+
+  // 结果页要有预览图和参数表
+  await expect(page.locator('.compress-thumb')).toBeVisible()
+  await expect(page.locator('.compress-result-table')).toContainText('分辨率')
+
+  await restorePicker()
+  await page.evaluate(() => window.wt.saveSettings({ compressOutputDir: '' }))
+})
+
+test('降分辨率后产物确实比源文件小', async () => {
+  const outDir = fs.mkdtempSync(path.join(workDir, 'out-'))
+  await page.evaluate((dir) => window.wt.saveSettings({ compressOutputDir: dir }), outDir)
+  await stubPicker(VIDEO_FIXTURE)
+  await page.locator('.tool-card[data-tool="video-compress"]').click()
+  await page.locator('.drop-zone').click()
+  await expect(page.locator('[data-slider="width"]')).toBeVisible()
+
+  // 拉到一半分辨率再压
+  await page.locator('[data-slider="width"]').fill('320')
+  await expect(page.locator('[data-cmp="res"]')).toContainText('320×180')
+  await page.locator('button[data-start]').click()
+  await expect(page.locator('.media-result')).toBeVisible({ timeout: 60_000 })
+
+  // 结果表里的分辨率要跟用户选的一致
+  await expect(page.locator('.compress-result-table')).toContainText('320×180')
+
+  // 像素少了，体积必须跟着降
+  const files = fs.readdirSync(outDir)
+  const out = files.find((f) => f.endsWith('_压缩.mp4'))
+  expect(out).toBeTruthy()
+  const outSize = fs.statSync(path.join(outDir, out)).size
+  expect(outSize).toBeLessThan(fs.statSync(VIDEO_FIXTURE).size)
+
+  await restorePicker()
+  await page.evaluate(() => window.wt.saveSettings({ compressOutputDir: '' }))
 })
 
 test('页面会显示本地模型状态', async () => {

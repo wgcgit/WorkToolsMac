@@ -151,6 +151,17 @@ html.is-mac .back-btn {
   width: 0%;
 }
 
+/* 进度条下面那行：已处理 / 预计还需 */
+.media-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .media-result {
   display: flex;
   align-items: center;
@@ -250,4 +261,151 @@ html.is-mac .back-btn {
 
 .media-model-list li {
   padding: 3px 0;
+}
+
+/* ---- 视频压缩 ---- */
+
+.compress-compare {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.compress-compare-head,
+.compress-compare-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 1fr;
+  align-items: center;
+}
+
+.compress-compare-head {
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.compress-compare-head span {
+  padding: 8px 12px;
+}
+
+.compress-compare-row {
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.compress-compare-row span {
+  padding: 8px 12px;
+}
+
+.compress-compare-label {
+  color: var(--text-secondary);
+}
+
+.compress-compare-val {
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  word-break: break-all;
+}
+
+.compress-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 0 5px;
+}
+
+.compress-slider-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compress-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.compress-slider-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.compress-slider-value {
+  font-size: 13px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.compress-slider {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.compress-slider-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.compress-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.compress-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: underline;
+}
+
+.compress-link:hover {
+  opacity: 0.8;
+}
+
+.compress-thumb {
+  width: 100%;
+  max-width: 320px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.compress-result-table {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.compress-result-row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.compress-result-label {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.compress-result-value {
+  margin: 0;
+  color: var(--text-primary);
+  word-break: break-all;
 }

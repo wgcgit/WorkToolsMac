@@ -583,6 +583,14 @@
   <script src="libs/pdf.min.js"></script>
   <script src="libs/pdf-lib.min.js"></script>
   <script src="js/media.js"></script>
+  <script src="js/compress.js"></script>
+  <script type="module">
+    // 换算规则只有一份：渲染层拿来实时显示「压缩后」，主进程拿来真正编码。
+    // 渲染层是普通脚本（没有打包器），用模块脚本挂到 window 上给两边共用。
+    import * as rules from '../shared/compress.js'
+    window.CompressRules = rules
+    window.dispatchEvent(new CustomEvent('compress-rules-ready'))
+  </script>
 
   <script>
     // ============ 状态管理 ============
@@ -766,6 +774,19 @@
             <div class="tool-info">
               <h3>PDF 压缩</h3>
               <p>减小 PDF 文件体积</p>
+            </div>
+          </div>
+          <div class="tool-card" data-tool="video-compress" onclick="startVideoCompress()">
+            <div class="tool-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="4" width="14" height="16" rx="2"/>
+                <path d="M16 10l6-3.5v11L16 14z"/>
+                <path d="M5 9h6M5 13h4"/>
+              </svg>
+            </div>
+            <div class="tool-info">
+              <h3>视频压缩</h3>
+              <p>降分辨率与码率，产物落在源视频旁</p>
             </div>
           </div>
           <div class="tool-card" data-tool="video-to-audio" onclick="startVideoToAudio()">

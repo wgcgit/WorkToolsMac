@@ -27,6 +27,18 @@ export function uniqueOutputPath(srcPath, ext, existsFn = fs.existsSync) {
   throw new Error(`无法为 ${srcPath} 找到可用的输出文件名`)
 }
 
+/**
+ * 视频压缩的产物路径：<原名>_压缩.mp4。
+ *
+ * 默认落在源视频旁边（跟另外两个媒体工具一致）；给了 targetDir 就落那儿。
+ * 同名已存在时按 uniqueOutputPath 的规矩加序号，绝不覆盖已有文件。
+ */
+export function compressOutputPath(srcPath, targetDir = '', existsFn = fs.existsSync) {
+  const dir = targetDir || path.dirname(srcPath)
+  const stem = path.basename(srcPath, path.extname(srcPath))
+  return uniqueOutputPath(path.join(dir, `${stem}_压缩.mp4`), '.mp4', existsFn)
+}
+
 /** 系统临时目录下的本应用独立子目录 */
 export function workTempDir() {
   const base = path.join(os.tmpdir(), 'worktools-mac-tasks')

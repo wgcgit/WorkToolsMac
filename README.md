@@ -1,7 +1,8 @@
 # 办公常用工具 · macOS 桌面版
 
-在 WorkTools2（单文件网页版 PDF 工具）的框架上，增加了两个本地工具：
+在 WorkTools2（单文件网页版 PDF 工具）的框架上，增加了三个本地工具：
 
+- **视频压缩** — 降分辨率与码率，产物落在源视频旁边
 - **视频转音频** — 视频/音频转成 mp3
 - **音视频文案提取** — 本地离线语音识别，输出 txt 文稿，并按术语表高亮疑似错词
 
@@ -251,7 +252,19 @@ npm run make:icons
 
 ---
 
-## 四、两个工具的行为
+## 四、三个工具的行为
+
+### 视频压缩
+
+- 输入：mp4 / mov / mkv / avi / webm / m4v
+- 两个滑杆：
+  - **分辨率**：0 ~ 源宽，生效宽度夹在 `[160, 源宽]` 且取偶数（libx264 不接受奇数宽高）
+  - **比特率**：默认跟着分辨率按像素比例联动；手动拖过就以你设的值为准，
+    并出现「恢复自动」按钮
+- 对比表实时显示「原视频 vs 压缩后」的大小 / 分辨率 / 比特率（大小是估算值）
+- 输出目录默认跟源视频同目录，产物名 `<原名>_压缩.mp4`，**同名绝不覆盖**（自动加序号）
+- 先写临时目录再原子改名，中途取消不会留半截文件
+- 输出目录是单独记的（`compressOutputDir`），跟另外两个工具的 `outputDir` 分开
 
 ### 视频转音频
 
@@ -311,7 +324,26 @@ for (let i = 0; i < samples.length; i += WINDOW) {
 现在高亮词改用 `data-issue-start` / `data-issue-end` / `data-issue-suggestion`，
 查按钮一律用 `button[data-start]`。
 
-### 4. `require('electron')` 在普通 node 下会触发下载二进制
+### 4. 码率单位：界面用 KB/s，ffmpeg 用 kbps，差 8.192 倍
+
+视频压缩的码率在三个地方出现，含义各不相同：
+
+| 地方 | 单位 | 说明 |
+|---|---|---|
+| 界面显示、请求体 | **KB/s** | 1 KB = 1024 字节，跟文件大小显示对得上 |
+| ffmpeg `-b:v Nk` | **kbps** | 千比特 |
+| 音频码率（内部） | kbps | 界面不展示音频码率，不必绕这一圈 |
+
+换算常数 `8.192 = 1024 × 8 / 1000` 写在 `shared/compress.js` 里，
+**主进程和渲染层都用这一份**（见 D-028）。搞错了界面上显示的预估就全是错的。
+
+### 5. libx264 不接受奇数宽高
+
+源视频宽高是奇数（比如 1279×719）时，直接缩放过去会**直接编码失败**。
+`shared/compress.js` 的 `targetWidth` / `targetHeight` 负责把生效宽高取成偶数，
+主进程编码前一定会过这两个函数。
+
+### 6. `require('electron')` 在普通 node 下会触发下载二进制
 
 `electron/config.js` 里先判 `process.versions.electron`，只在真跑在 Electron 里时
 才去拿 `app.getPath('userData')`。
@@ -327,16 +359,20 @@ for (let i = 0; i < samples.length; i += WINDOW) {
 ## 六、目录结构
 
 ```
-app/                     渲染层（WorkTools2 的静态页面 + 两个新工具）
-  index.html             原有 PDF 工具 + 首页新增两张卡
-  js/media.js            两个新工具的页面逻辑
-  css/media.css          两个新工具的样式
+app/                     渲染层（WorkTools2 的静态页面 + 三个新工具）
+  index.html             原有 PDF 工具 + 首页新增三张卡
+  js/media.js            视频转音频 / 音视频文案提取的页面逻辑
+  js/compress.js         视频压缩的页面逻辑
+  css/media.css          三个新工具的样式
+shared/                  主进程与渲染层共用的纯规则
+  compress.js            视频压缩的换算规则（码率单位、分辨率下限、取偶数…）
 electron/                主进程
   main.js                窗口、菜单、macOS 红绿灯
   preload.cjs            contextBridge 桥（window.wt）
   ipc.js                 所有 IPC handler
   config.js              设置/术语表/模型目录
   lib/ffmpeg.js          ffmpeg 调用与探测
+  lib/paths.js           输出路径规则（不覆盖同名）
   lib/jobs.js            任务队列
   lib/models.js          模型状态与应用内下载
   lib/transcribe/        识别流水线
@@ -353,8 +389,8 @@ scripts/
   smoke.mjs              后端自检：探测 → 转码 → 识别
   smoke-packaged.mjs     打包产物自检：启动打包好的应用逐项检查
 tests/
-  unit/                  31 个单元测试
-  e2e/                   15 个端到端测试（真跑 Electron 应用）
+  unit/                  62 个单元测试
+  e2e/                   21 个端到端测试（真跑 Electron 应用）
 vendor/                  ffmpeg 二进制（npm run fetch:ffmpeg 下载，不进版本库）
 build/                   打包资源：图标、entitlements
   icon.svg               图标源文件（可编辑）

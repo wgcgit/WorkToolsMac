@@ -47,6 +47,8 @@ window.wt?.onMenuOpen?.(() => {
   const tool = currentMediaTool()
   if (tool === 'video-to-audio' || tool === 'audio-to-text') {
     pickMediaFile(tool)
+  } else if (tool === 'video-compress') {
+    pickCompressFile()
   } else {
     window.navigateTo?.('home')
   }
@@ -120,6 +122,7 @@ function ensureJobSubscription() {
   mediaJobUnsub = window.wt.onJob((job) => {
     const vta = MediaState.videoToAudio
     const att = MediaState.audioToText
+    const cmp = window.CompressState
     if (vta.jobId === job.id) {
       vta.job = job
     } else if (att.jobId === job.id) {
@@ -128,6 +131,8 @@ function ensureJobSubscription() {
         att.text = job.result.text
         att.issues = job.result.issues || []
       }
+    } else if (cmp && cmp.jobId === job.id) {
+      cmp.job = job
     } else {
       return
     }
@@ -137,6 +142,9 @@ function ensureJobSubscription() {
 
 function formatSize(bytes) {
   if (!bytes) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  const gb = bytes / 1024 / 1024 / 1024
+  if (gb >= 1) return `${gb.toFixed(2)} GB`
   const mb = bytes / 1024 / 1024
   if (mb >= 1) return `${mb.toFixed(1)} MB`
   return `${(bytes / 1024).toFixed(0)} KB`
@@ -201,11 +209,45 @@ function renderMediaProgress(job) {
       <div class="media-progress-track">
         <div class="media-progress-fill" style="width: ${percent}%"></div>
       </div>
+      ${renderMediaProgressMeta(job)}
       <div class="media-actions">
         <button class="btn btn-secondary" data-cancel>取消</button>
       </div>
     </div>
   `
+}
+
+/**
+ * 进度下面那行小字：已处理到哪、预计还要多久。
+ *
+ * 「预计还需」是按已用时推的：还剩的比例 × 已经花掉的时间。
+ * 进度太小（<5%）时这个外推很不准，就不显示，免得给一个假数字。
+ */
+function renderMediaProgressMeta(job) {
+  const duration = Number(job.meta?.duration) || 0
+  if (!duration) return ''
+  const progress = Math.min(1, Math.max(0, Number(job.progress) || 0))
+  const processed = progress * duration
+  const elapsed = job.createdAt ? Math.max(0, (Date.now() - job.createdAt) / 1000) : 0
+  const eta = progress >= 0.05 ? ((1 - progress) * elapsed) / progress : null
+  return `
+    <div class="media-progress-meta">
+      <span>已处理 ${formatClock(processed)} / ${formatClock(duration)}</span>
+      ${eta !== null ? `<span>预计还需 ${formatClock(eta)}</span>` : ''}
+    </div>
+  `
+}
+
+/**
+ * 时钟格式（分:秒）。
+ *
+ * 跟媒体页那个 formatDuration 的区别：0 秒这里要显示「00:00」，不能是「--:--」——
+ * 进度刚开始时「已处理 00:00 / 00:30」才对，「--:--」看着像是出了错。
+ */
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0))
+  const m = Math.floor(s / 60)
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 
 function renderMediaResult(job, options) {
@@ -905,6 +947,9 @@ function renderMediaPage() {
   if (tool === 'audio-to-text') {
     return renderAudioToTextPage()
   }
+  if (tool === 'video-compress') {
+    return renderVideoCompressPage()
+  }
   return '<p>未知工具</p>'
 }
 
@@ -914,6 +959,8 @@ function setupMediaPage() {
     setupVideoToAudioPage()
   } else if (tool === 'audio-to-text') {
     setupAudioToTextPage()
+  } else if (tool === 'video-compress') {
+    setupVideoCompressPage()
   }
 }
 

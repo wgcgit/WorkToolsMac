@@ -43,6 +43,7 @@
     "files": [
       "app/**/*",
       "electron/**/*",
+      "shared/**/*",
       "package.json",
       "!**/*.map"
     ],

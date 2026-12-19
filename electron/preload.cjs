@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('wt', {
 
   // 任务
   startConvert: (payload) => ipcRenderer.invoke('jobs:convert', payload),
+  startCompress: (payload) => ipcRenderer.invoke('jobs:compress', payload),
   startTranscribe: (payload) => ipcRenderer.invoke('jobs:transcribe', payload),
   getJob: (id) => ipcRenderer.invoke('jobs:get', id),
   cancelJob: (id) => ipcRenderer.invoke('jobs:cancel', id),

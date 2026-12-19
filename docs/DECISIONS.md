@@ -411,6 +411,98 @@
 
 ---
 
+## D-028 · 视频压缩的换算规则只写一份，主进程与渲染层共用
+
+- **决定**：新建 `shared/compress.js`（纯函数、无平台依赖），主进程
+  （`electron/lib/ffmpeg.js`、`electron/ipc.js`）用 `import` 引它，
+  渲染层（`app/index.html` 里的 `<script type="module">`）也用 ES 模块引它，
+  挂到 `window.CompressRules` 上给 `app/js/compress.js` 用。
+  `package.json` → `build.files` 补上 `"shared/**/*"`。
+- **为什么**：
+  - 视频压缩的换算很容易漂：界面显示的「压缩后多大 / 多少码率」，
+    和 ffmpeg 真正编码用的参数，**必须来自同一套规则**。
+    两边各写一份，改了一边忘了另一边，界面就在骗人。
+  - 单位换算是这里最容易出错的地方：界面用 **KB/s**（1 KB = 1024 字节），
+    ffmpeg 的 `-b:v Nk` 是 **kbps**，两者差 **8.192 倍**。
+    这个常数散落在两个文件里，早晚算错一次。
+  - 渲染层要实时显示预估（拖滑杆时每一帧都要算），
+    走 IPC 问主进程太慢、也太多余 —— 干脆让两边都读同一个文件。
+- **实测过的坑**：
+  - **ESM 在 `file://` 下能不能用**：能。渲染层是 `loadFile` 打开的本地页面，
+    `<script type="module">` + `import` 在本机 Electron 45 上正常工作，
+    **打包进 `app.asar` 之后也一样正常**（`scripts/smoke-packaged.mjs`
+    的第 6 步专门验这一条）。
+  - **主进程用 ESM `import` asar 里的文件**：也能（`electron/lib/ffmpeg.js`
+    → `../../shared/compress.js`，在 asar 里解析正常）。
+  - **`shared/` 必须显式加进 `build.files`**：electron-builder 默认只打
+    `app/`、`electron/`、`node_modules/`，不加的话打包后 `shared/` 直接消失，
+    主进程启动即崩。
+- **怎么改**：改规则只改 `shared/compress.js` 一个文件，
+  主进程和渲染层会自动跟着变。`tests/unit/compress.test.js` 是它的回归网。
+
+---
+
+## D-029 · 视频压缩单开一个输出目录设置（`compressOutputDir`）
+
+- **决定**：`electron/config.js` 的 `DEFAULTS` 里加 `compressOutputDir: ''`，
+  跟另外两个工具共用的 `outputDir` **分开存**。
+- **为什么**：
+  - 另外两个工具（视频转音频、文案提取）产出的是音频/文本，
+    视频压缩产出的是视频。用户给「视频转音频」选的目录，
+    未必也想让视频压缩落在那儿。
+  - 这跟 Windows 版 WorkTools 的做法一致（那边也是 `compressOutputDir` 独立）。
+- **优先级**：`jobs:compress` 里 `payload.outputDir`（界面上选的）
+  > `settings.compressOutputDir`（记住的）> 源视频同目录。
+- **怎么改**：想让三个工具共用一个目录，把 `electron/ipc.js` 里
+  `jobs:compress` 的 `targetDir` 改成读 `settings.outputDir` 即可。
+
+---
+
+## D-030 · 压缩产物默认落在源视频旁边，名字加「_压缩」后缀
+
+- **决定**：产物路径 = `<源目录>/<原名>_压缩.mp4`；
+  同名已存在时按 `uniqueOutputPath` 的规矩加序号（`_压缩_1.mp4`），**绝不覆盖**。
+  用户指定了输出目录时落在那个目录，文件名规则不变。
+- **为什么**：
+  - 桌面版不像网页版有「上传/下载」的概念，用户本机就有完整路径，
+    产物落回源视频旁边最符合直觉（用户不用再去别处找）。
+  - 覆盖已有文件是不可逆的，这个应用不能替用户做这个决定。
+- **怎么改**：`electron/lib/paths.js` 的 `compressOutputPath`。
+
+---
+
+## D-031 · 预览图以 base64 data URL 回给渲染层
+
+- **决定**：`jobs:compress` 的结果里带 `thumbDataUrl`（`data:image/jpeg;base64,...`），
+  而不是给渲染层一个 `file://` 路径。
+- **为什么**：
+  - 预览图是从**最终产物**抽的（不是从源视频），抽在任务的临时目录里；
+    任务结束时临时目录会被删掉，只剩路径的话渲染层拿到的是死路径。
+  - 存一份到永久目录也可行（`file://` 图片在 asar 页面里能正常加载，已实测），
+    但那会往用户目录里丢垃圾，还得管清理。
+  - 预览图就一张 640 宽的 jpg，几十 KB 内，base64 走内存最省事。
+- **怎么改**：`electron/ipc.js` 的 `jobs:compress` 里 `thumbDataUrl` 那段。
+
+---
+
+## D-032 · 视频压缩的界面参数页：分辨率滑杆 + 码率滑杆（码率默认跟着分辨率走）
+
+- **决定**：参数页有两个滑杆：
+  - **分辨率**：0 ~ 源宽，生效宽度夹在 `[160, 源宽]` 且**取偶数**；
+  - **比特率**：默认**自动**跟随分辨率（按像素比例联动），
+    用户一旦手动拖过，就以用户值为准，并出现「恢复自动」。
+- **为什么**：
+  - 偶数宽高是**硬要求** —— libx264 遇奇数宽高会直接失败。
+    `shared/compress.js` 里的 `targetWidth`/`targetHeight` 负责取偶。
+  - 「码率跟着分辨率走」是因为用户通常只知道「我要小一点」，
+    不知道该配多少码率。自动联动能给出合理默认，手动拖过则尊重用户意图。
+  - 码率下限 64 KB/s、分辨率下限 160 像素：再低就没有观看价值了。
+- **拖滑杆时不整页重画**：`app/js/compress.js` 的 `updateCompressPreview()`
+  只改需要改的那几处文字。整页重画会把正在拖的滑杆换掉，手感会断。
+- **怎么改**：`app/js/compress.js` 的 `renderCompressParams()` / `updateCompressPreview()`。
+
+---
+
 ## 补充说明：几个我查证过、但不构成决策的技术细节
 
 这些是我在读 electron-builder / osx-sign 源码时确认的事实，留在那儿备查：
